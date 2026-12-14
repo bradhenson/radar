@@ -95,7 +95,6 @@
 <style>
   .coast {
     position: absolute; inset: 0; overflow: hidden; pointer-events: none;
-    container-type: inline-size;
     background: #123342;
     --zenith: #78b8c4; --horizon: #ffcca0; --glow: #ffad69; --cloud: #fff1d4;
     --far: #b6968b; --mid: #6b8b92; --near: #325969; --rock: #356073;
@@ -117,12 +116,6 @@
   }
   :global([data-theme="dark"]) .day { display: none; }
   :global([data-theme="dark"]) .night { display: block; }
-  @container (max-width: 52rem) {
-    svg { left: 46%; }
-  }
-  @container (max-width: 36rem) {
-    svg { left: 64%; }
-  }
   @media print, (forced-colors: active) {
     .coast { display: none; }
   }

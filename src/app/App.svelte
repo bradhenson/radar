@@ -344,7 +344,7 @@
             <path d="M18 18 30 6A17 17 0 0 1 35 18Z" fill="currentColor" opacity=".24" stroke="none" />
             <path d="M18 18 30 6" stroke-width="2.7" />
             <circle cx="18" cy="18" r="3" fill="currentColor" stroke="none" />
-            <circle cx="8" cy="9" r="2.3" fill="white" stroke="none" />
+            <circle cx="8" cy="9" r="2.3" fill="var(--text)" stroke="none" />
           </svg>
           <span class="brand-wordmark">{app.settings.applicationName}</span>
         </span>
@@ -615,9 +615,7 @@
   .shell {
     display: flex;
     flex-direction: column;
-    --rail: 14rem;
-    --nav-bg: #0d2531;
-    --mint: #8bf1d5;
+    --rail: 13.5rem;
     min-height: 100vh;
     background: var(--bg);
   }
@@ -667,13 +665,8 @@
     padding: 0 .9rem 0 1.24rem; margin-left: -1.1rem;
   }
   .brand-wordmark { font-size: 1.16rem; font-weight: 740; letter-spacing: .13em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .brand-icon { width: 2.15rem; height: 2.15rem; flex: none; color: var(--mint); }
-  @media (min-width: 701px) {
-    .brand { min-height: var(--topbar-h); margin-block: -.7rem; background: var(--nav-bg); color: #fff; padding-inline: 1.15rem; }
-    .desktop-shell .brand { margin-block: -.25rem; }
-    .collapsed .brand { justify-content: center; }
-    .topbar::after { content: ""; position: absolute; left: 0; bottom: -1px; width: var(--rail); height: 2px; background: var(--nav-bg); }
-  }
+  .brand-icon { width: 2rem; height: 2rem; flex: none; color: var(--accent); }
+  .collapsed .brand { justify-content: center; padding-inline: 0; }
   .sidebar-toggle { margin-left: .6rem; }
   .current-date {
     color: var(--text-muted); background: none; border: 0; padding: 0 .35rem;
@@ -776,22 +769,16 @@
 
   .body { display: flex; flex: 1; min-height: 0; }
 
+  .sidenav, .compactnav {
+    background: color-mix(in srgb, var(--accent) 3%, var(--surface));
+  }
   .sidenav {
     width: var(--rail);
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
     padding: 0;
-    --surface-2: #203e4b;
-    --text: #f5fbff;
-    --text-muted: #a6bfca;
-    --border: #ffffff20;
-    --border-strong: #ffffff30;
-    --overdue-bg: #583944;
-    --overdue-fg: #ffb8b5;
-    --warning: #ffce87;
-    --accent: var(--mint);
-    background: linear-gradient(var(--nav-bg), #102c38 70%, var(--nav-bg));
+    border-right: 1px solid var(--border);
     position: sticky;
     top: var(--topbar-h);
     align-self: flex-start;
@@ -810,8 +797,8 @@
   }
   .sidenav a:hover { background: color-mix(in srgb, var(--surface-2) 80%, transparent); color: var(--text); text-decoration: none; }
   .sidenav a.active {
-    background: var(--mint);
-    color: var(--nav-bg);
+    background: var(--accent-soft);
+    color: var(--accent);
     font-weight: 650;
   }
   .nav-icon {
@@ -822,8 +809,6 @@
     opacity: .85;
   }
   .sidenav a.active .nav-icon { opacity: 1; }
-  .sidenav a:focus-visible, .sidenav button:focus-visible { outline-color: var(--mint); }
-  .sidenav .nav-count { border: none; }
   /* Count badge: a neutral pill for an open decision, the overdue colors for
      something already late. Pushed to the row's right edge in the sidebar. */
   .nav-count {
@@ -858,7 +843,7 @@
   .sidenav .section:first-child { margin-top: 0; }
   .sidenav-footer { padding: .7rem .85rem; border-top: 1px solid var(--border); }
   .sidenav-footer .backup-chip {
-    width: 100%; justify-content: flex-start; gap: .7rem; background: #ffffff08;
+    width: 100%; justify-content: flex-start; gap: .7rem; background: var(--surface);
     border: 1px solid var(--border); border-radius: 11px; padding: .55rem .75rem; box-shadow: none;
     color: var(--text); text-align: left; font-size: .83rem;
   }
@@ -892,7 +877,6 @@
     width: 100%;
     padding: .4rem .55rem;
     border-bottom: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface) 55%, var(--bg));
   }
   .compactnav a,
   .compactnav .more-button {
@@ -966,6 +950,13 @@
     font-size: .84rem;
   }
 
+  @media (max-height: 850px) and (min-width: 701px) {
+    .shell:not(.desktop-shell) { --topbar-h: 3rem; }
+    .shell:not(.desktop-shell) .topbar { padding-block: .32rem; }
+  }
+  @media (max-width: 1180px) {
+    .shell:not(.collapsed) { --rail: 12rem; }
+  }
   @media (max-width: 900px) {
     .shell:not(.collapsed) { --rail: 11rem; }
     .destinations { padding-inline: .45rem; }
@@ -977,7 +968,7 @@
     .topbar { flex-wrap: wrap; gap: .25rem; padding-inline: .6rem; }
     .brand { width: auto; max-width: 100%; padding: 0; margin: 0; gap: .4rem; }
     .brand-wordmark { font-size: .9rem; }
-    .brand-icon { width: 1.6rem; height: 1.6rem; color: var(--accent); }
+    .brand-icon { width: 1.6rem; height: 1.6rem; }
     .backup-chip { font-size: .7rem; padding-inline: .5rem; }
     .body { flex-direction: column; }
     .recovery-banner {

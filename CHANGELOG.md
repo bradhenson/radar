@@ -4,7 +4,8 @@
 
 ### A new look for RADAR
 
-- Tasks, Today and Projects now share a coastal illustration with a daytime and nighttime scene. The sidebar uses a dark background in both themes. Compact density leaves more room for work.
+- Tasks uses a short header at every window size. Laptop layouts tighten spacing above the cards and fit the four default lanes at 1024 pixels wide. The illustration appears only on Today and Projects in larger windows with comfortable spacing.
+- The sidebar follows the workspace's light or dark surfaces. The selected color theme updates the menu, logo and primary buttons together. Blue is the default again.
 - The board uses open lanes with colored headings. Select a person's initials above the lanes to filter their tasks on wide screens. The same initials and colors appear in Employees. Project labels keep their colors in the portfolio.
 - The task editor shows the description, checklist and notes beside assignment and scheduling fields on wide screens. Narrow windows stack them in a single column.
 

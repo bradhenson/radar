@@ -2,7 +2,7 @@
 
 The redesign is on `codex/radar-workspace`. Open `dist/radar.html` in Edge or run the optional Windows build at `desktop/build/bin/RADAR.exe`. The board is still the starting page.
 
-Use the sun or moon in the top bar to switch between the daylight and night scenes. The illustration is part of the offline file. For a shorter header and tighter rows, choose **Settings → Appearance → Density → Compact**.
+The task board always uses a short header. Use the sun or moon to switch between light and dark, or choose a color under **Settings → Appearance → Color theme**. The sidebar, logo and primary buttons follow your choice. **Density → Compact** tightens the rows and hides the illustration on Today and Projects, which otherwise appears in larger windows.
 
 ## Try a planning session
 

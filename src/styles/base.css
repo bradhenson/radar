@@ -22,9 +22,9 @@
   --text-muted: #5b6a80;
 
   /* Brand */
-  --accent: #006e67;
-  --accent-hover: #015d58;
-  --accent-soft: #d8f4eb;
+  --accent: #3661e4;
+  --accent-hover: #2b51c7;
+  --accent-soft: #e9eefc;
   --accent-text: #ffffff;
 
   /* Semantics */
@@ -38,8 +38,8 @@
   --duesoon-fg: #755c04;
   --success-bg: #dff3e6;
   --success-fg: #0e5c2e;
-  --avatar-bg: #d4f1ed;
-  --avatar-fg: #005c54;
+  --avatar-bg: #dfe8fb;
+  --avatar-fg: #2b4bad;
 
   /* Shape + depth */
   --violet: #7551c3;
@@ -70,9 +70,9 @@
   --text-muted: #a4b1c6;
 
   --violet: #b59afb;
-  --accent: #82e9d0;
-  --accent-hover: #abf8e6;
-  --accent-soft: #193f42;
+  --accent: #80b6ff;
+  --accent-hover: #a3caff;
+  --accent-soft: #1e2f42;
   --accent-text: #091930;
 
   --danger: #ff8d9f;
@@ -84,8 +84,8 @@
   --duesoon-fg: #e8ce7f;
   --success-bg: #1c3d2b;
   --success-fg: #8fe0b2;
-  --avatar-bg: #205056;
-  --avatar-fg: #b2f3df;
+  --avatar-bg: #1c3a55;
+  --avatar-fg: #a8d2fa;
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
@@ -620,10 +620,6 @@ table.data tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accen
   background: color-mix(in srgb, var(--surface) 82%, transparent);
   backdrop-filter: blur(16px) saturate(1.5);
 }
-/* The compact navigation uses the same surface as the app bar. */
-:root[data-look^="glass"] .compactnav {
-  background: color-mix(in srgb, var(--surface) 42%, transparent);
-}
 
 /* Floating layers blur whatever they cover. The dimming overlay itself stays
    blur-free: a backdrop-filter there would become the backdrop root and the
@@ -719,8 +715,7 @@ table.data tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accen
     --border-strong: #435066;
   }
   :root[data-look^="glass"] body::before { background: var(--bg); }
-  :root[data-look^="glass"] .topbar,
-  :root[data-look^="glass"] .compactnav { background: var(--surface); }
+  :root[data-look^="glass"] .topbar { background: var(--surface); }
   :root[data-look^="glass"] .topbar,
   :root[data-look^="glass"] .dialog,
   :root[data-look^="glass"] .palette,

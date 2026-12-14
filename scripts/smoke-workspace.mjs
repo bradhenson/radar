@@ -61,7 +61,8 @@ try {
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await settled();
   assert.ok(await page.locator(".bucket-inbox .cards").evaluate(el => el.scrollTop > 0), "Preserve lane position on return");
-  await page.setViewportSize({ width: 1100, height: 900 });
+  // The default lanes now fit down to 1024px. Exercise scroll restoration below that.
+  await page.setViewportSize({ width: 940, height: 900 });
   await page.locator(".column:last-child .card-open").first().click();
   await page.getByRole("heading", { name: "Task", exact: true }).waitFor();
   await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -180,8 +181,31 @@ try {
     await dialog.waitFor({ state: "hidden" });
   }
 
+  // Check the actual paint after a live theme change, including the sidebar
+  // surface. A fixed accent on the menu would survive a data-palette check.
+  await go("Settings");
+  const colors = page.getByRole("group", { name: "Color theme" });
+  const menus = new Set();
+  for (const name of ["Ocean", "Forest", "Sunset", "Graphite", "Violet", "Default"]) {
+    await colors.getByRole("button", { name, exact: true }).click();
+    await colors.getByRole("button", { name, exact: true, pressed: true }).waitFor();
+    await settled();
+    const expected = await colors.locator(".selected .palette-dot").evaluate(el => getComputedStyle(el).backgroundColor);
+    const nav = page.locator(".sidenav");
+    await nav.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true }).map(a => a.finished)));
+    menus.add(await nav.evaluate(el => getComputedStyle(el).backgroundColor));
+    assert.equal(await nav.locator("a.active").evaluate(el => getComputedStyle(el).color), expected, name);
+    assert.equal(await page.locator(".brand-icon").evaluate(el => getComputedStyle(el).color), expected, name);
+    if (name === "Violet") {
+      await go("Tasks");
+      assert.equal(await page.locator(".board-new-task").evaluate(el => getComputedStyle(el).backgroundColor), expected);
+      await go("Settings");
+    }
+  }
+  assert.equal(menus.size, 6, "Navigation should pick up each palette");
+
   // A desktop and a narrow layout must contain overflow in the board/tables.
-  for (const width of [1366, 1280, 700, 390]) {
+  for (const width of [1366, 1280, 1024, 700, 390]) {
     await page.setViewportSize({ width, height: width > 700 ? 768 : 900 });
     await page.locator(width <= 700 ? ".compactnav" : ".sidenav").waitFor();
     for (const [name, title] of [["Tasks", "Tasks"], ["Telework", "Telework"], ["Travel", "Travel"], ["Leave", "Leave and Availability"]]) {
@@ -189,8 +213,11 @@ try {
       await settled();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name} spills out of viewport at ${width}px`);
       if (name === "Tasks") {
-        if (width >= 1280) {
+        if (width >= 1024) {
           assert.ok(await page.locator(".columns").evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Four lanes must fit at ${width}px`);
+          assert.ok(await page.locator(".bucket-label").evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth + 1)), `Lane title clipped at ${width}px`);
+          assert.ok(await page.locator(".board-page .workspace-header").evaluate(el => el.clientHeight < 50), `Tall header at ${width}px`);
+          assert.ok(await page.locator(".bucket-inbox .cards").evaluate(el => el.clientHeight >= 540), `Too little room for cards at ${width}px`);
           assert.ok(await page.locator(".board-toolbar").evaluate(el => el.clientHeight < 50), `Toolbar wraps at ${width}px`);
         }
         await page.locator(".task-card .card-open").first().click();

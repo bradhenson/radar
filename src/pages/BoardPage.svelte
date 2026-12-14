@@ -642,7 +642,7 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && cancelTransientState()} />
 
 <div class="page board-page" class:list-mode={view !== "board"}>
-  <WorkspaceHeader title="Tasks" section="Work" panoramic>
+  <WorkspaceHeader title="Tasks" section="Work">
     {#snippet meta()}
       <div class="view-toggle" role="group" aria-label="Task view">
         <button type="button" class:active={view === "board"} aria-pressed={view === "board"} onclick={() => (view = "board")}><Icon name="board" size={16} /> Board</button>
@@ -1200,7 +1200,8 @@
     flex-direction: column;
     height: calc(100vh - var(--topbar-h));
   }
-  .board-page :global(.workspace-header) { margin-bottom: .95rem; }
+  .board-page :global(.workspace-header) { margin-bottom: .8rem; }
+  .board-page :global(.workspace-heading) { column-gap: 1rem; }
   .density-toggle, .toggle-plan, .board-new-task, .filter-toggle, .applied {
     display: inline-flex; align-items: center; justify-content: center; gap: .45rem; white-space: nowrap;
     font-size: .84rem; min-height: 2.25rem;
@@ -1257,7 +1258,7 @@
   .board-toolbar, .board-stats, .tools, .current-view, .search-field {
     display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
   }
-  .board-toolbar { justify-content: space-between; margin-bottom: 1.15rem; flex-shrink: 0; }
+  .board-toolbar { justify-content: space-between; margin-bottom: 1rem; flex-shrink: 0; }
   .board-stats { gap: .25rem; }
   .board-stats button {
     display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .6rem;
@@ -1300,6 +1301,15 @@
     --lane: var(--bucket-color, var(--text-muted));
     min-width: 14rem; flex: 1 0 0; max-width: 26rem;
     display: flex; flex-direction: column;
+  }
+  /* Fit the four default lanes on smaller laptops. Custom lanes can still scroll. */
+  @container (min-width: 49rem) and (max-width: 58rem) {
+    .columns { gap: .5rem; }
+    .column { min-width: 11.75rem; }
+    .column .task-card { padding-inline: .7rem; }
+    .column .attributes { flex-wrap: wrap; }
+    .column .bucket-row { padding-inline: .5rem; gap: .2rem; }
+    .column .bucket-header, .column .bucket-title { gap: .32rem; font-size: .88rem; }
   }
   @container (min-width: 62rem) and (max-width: 92rem) {
     .planning .columns { gap: .6rem; }
@@ -1514,7 +1524,7 @@
   .check-progress { gap: .6rem; font-size: .73rem; color: var(--text-muted); margin: .3rem 0 .55rem; }
   .check-progress progress { height: 5px; border: 0; min-width: 0; flex: 1; border-radius: 5px; overflow: hidden; appearance: none; }
   .check-progress progress::-webkit-progress-bar { background: var(--surface-2); }
-  .check-progress progress::-webkit-progress-value { background: var(--success); border-radius: 5px; }
+  .check-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 5px; }
   .card-footer {
     display: flex; align-items: center; flex-wrap: wrap; gap: .35rem;
     margin-top: .3rem; padding-top: .25rem;
@@ -1583,6 +1593,17 @@
     .density-toggle span { display: none; }
     .board-page { padding-inline: 1rem; }
     .filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 761px) and (max-height: 850px) {
+    .board-page, :global(:root[data-density="compact"]) .board-page { padding-block: .75rem .2rem; }
+    .board-page :global(.workspace-header), .board-toolbar { margin-bottom: .6rem; }
+    .board-page :global(h1) { font-size: 1.65rem; }
+    .bucket-row { padding-block: .28rem; margin-bottom: .4rem; }
+    .task-card:not(.compact) { padding-block: .75rem .6rem; margin-bottom: .5rem; }
+  }
+  @media (max-width: 1080px) {
+    .board-stats button { padding-inline: .23rem; }
+    .search-field input { width: 8rem; }
   }
   @media (max-width: 940px) {
     .board-page :global(.workspace-header) { display: flex; flex-wrap: wrap; justify-content: space-between; }
