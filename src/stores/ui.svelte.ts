@@ -4,6 +4,7 @@
 import type { PerformanceInput, Task } from "../domain/models";
 import type { BoardSummaryFilter } from "../domain/rules/boardFilters";
 import type { SortDirection, TaskListSortKey } from "../domain/rules/taskListSort";
+import { router } from "../app/router.svelte";
 
 class UiState {
   // Session-only presentation state. Returning from a full-page task editor
@@ -15,8 +16,30 @@ class UiState {
     sortKey: "column" as TaskListSortKey,
     sortDirection: "asc" as SortDirection,
     compact: false,
-    scrollLeft: 0
+    scrollLeft: 0,
+    laneOffsets: new Map<string, number>(),
+    filtersOpen: false,
+    plannerOpen: false
   };
+  plannerStart = $state("");
+  plannerDay = $state<string | null>("");
+  projectView = { portfolio: true, search: "", showClosed: false, expandedId: undefined as string | undefined };
+  todayView: {
+    severity: "" | "critical" | "high" | "medium" | "low" | "info";
+    reason: "" | "overdue" | "due_today" | "due_soon" | "waiting_too_long" | "training";
+    agenda: boolean;
+  } = { severity: "", reason: "", agenda: false };
+  boardTarget = "";
+
+  /** Enter a specific working set from a project, person or attention item. */
+  showOnBoard(target: { employee?: string; project?: string; taskId?: string }): void {
+    this.boardView = {
+      ...this.boardView, view: "board", employee: target.employee ?? "", project: target.project ?? "",
+      search: "", competency: "", priority: "", summary: "", scrollLeft: 0, laneOffsets: new Map(), filtersOpen: false
+    };
+    this.boardTarget = target.taskId ?? "";
+    router.go("board");
+  }
   /** Session-only: the report and options last shown on the Reports page. */
   reportView = {
     kind: "availability" as "availability" | "telework" | "training" | "workload" | "writeup",

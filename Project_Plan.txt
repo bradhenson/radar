@@ -48,7 +48,8 @@ Current implemented application state:
 - Backup export/import, replace confirmation, database health checks, reset confirmation, and backup reminders are implemented.
 - Main navigation includes Today, Board, Calendar, Notes, Employees, Performance, Training, Leave, Telework, Travel, Awards, Meetings, Projects, Activity, Archive, and Settings.
 - Implemented major workflows include:
-  - Today attention dashboard with fixed-alignment summary cards and grouped attention tables.
+  - Today attention dashboard with summary filters, grouped attention items, a shared week planner and a linked 14-day agenda.
+  - Projects portfolio and list views, with direct paths to a filtered task board from projects and employee records.
   - Kanban Board with editable/reorderable columns, task drag-and-drop, keyboard card movement, filters, inline card checklist preview, and improved hover/focus highlighting.
   - Calendar month view for task due dates, leave, and situational telework, including drag-and-drop and keyboard rescheduling.
   - Task detail dialog with notes, checklist, activity history, categories, board column, status, and auto-save behavior.
@@ -1162,7 +1163,7 @@ Purpose:
 Primary daily work interface.
 
 Current page title:
-Kanban Board.
+Tasks. Board, List and Recurring views share the workspace.
 
 Default columns:
 
@@ -1177,9 +1178,10 @@ Board toolbar:
 - Employee filter.
 - Competency filter.
 - Project filter.
-- Category filter.
 - Priority filter.
-- Active-only toggle.
+- Quick filters for overdue, due soon, waiting and high priority work.
+- Saved views and compact cards.
+- Plan week.
 - Clear filters.
 - New Task.
 
@@ -1188,12 +1190,19 @@ Planned but not yet implemented:
 - Due-date filter.
 - Tag filter.
 - Group or swimlane selector.
-- Saved view selector.
+
+Week planner:
+
+- Display seven consecutive calendar dates, initially starting today. Move a week at a time.
+- Include the whole team's tasks, leave, travel, telework, training, nominations, meetings and vouchers even when the task board is filtered.
+- Drag a card onto a day or use the date button and keyboard to schedule it. Show the assignee's availability while choosing. Never infer a deadline change from a leave record or trip.
+- Calendar and planner use the same task rescheduling service, activity log and Undo action. Keep board position and lane independent of the due date.
+- Planner and board presentation state lasts for the session and requires no data migration.
 
 Card display:
 
 - Title.
-- Category label.
+- Tags.
 - Due-state indicator when relevant.
 - Priority indicator when high or critical.
 - Employee name.
@@ -1204,8 +1213,8 @@ Card display:
 - Waiting age.
 
 Current implementation:
-Cards intentionally do not show tags or a redundant status badge; the column conveys the
-visual work bucket. Hover/focus state highlights the full card surface, including the top edge.
+Cards link to the associated project and employee. Hover and keyboard focus highlight the card.
+Moving a task to Complete does not archive it. Done is a separate action with Undo.
 
 Card interactions:
 
@@ -1220,7 +1229,6 @@ Planned but not yet implemented:
 - Context menu.
 - Quick snooze.
 - Quick assign.
-- Quick due date.
 
 12.3 Employee directory
 

@@ -22,6 +22,8 @@ RADAR requires Node `^20.19.0 || >=22.12.0`. `npm run check`, `npm test`, and
 After a build, `npm run smoke:file` opens the generated artifact in system Edge,
 checks the Board default route, performs Quick Add, reloads, and rejects any
 network request or console error.
+Run `npm run smoke:workspace` for keyboard and drag scheduling, Undo, board navigation,
+project and employee links, availability pages, backup download and window sizes.
 
 ## Production artifact
 
@@ -40,8 +42,9 @@ open it in the managed browser.
 RADAR can also be packaged as a Wails v2 desktop executable backed by SQLite. This is an optional
 distribution; the self-contained browser artifact above remains supported and unchanged.
 
-Prerequisites on the development machine are Go 1.25+, Wails CLI 2.13.x, Node/npm, and the normal
-Windows Wails toolchain. Build and test it with:
+The Windows build was verified with Go 1.25.13, Wails CLI 2.13.0, Node/npm and the Windows
+Wails toolchain. If Wails reports a package “without types” while generating bindings with
+Go 1.27.4, select Go 1.25.13 in the build shell and confirm it with `go version` before retrying.
 
 ```
 npm ci
@@ -103,17 +106,19 @@ tracking data, and choose the storage posture accordingly (plan section 9.5):
 - Only one RADAR window may edit a database at a time. A second window offers a safe retry or an
   explicit takeover rather than silently allowing stale writes.
 - "Reset all data" requires typing a confirmation phrase.
-- Backup reminders surface on the Today dashboard after 7 days or 50 changes (configurable).
+- Backup reminders use the time and change thresholds configured in Settings.
 
 ## What's implemented
 
-Plan phases 0–6, plus calendar planning, meetings, color themes, and a simple awards list:
-
-- **Board**: RADAR opens to the Board by default. Editable columns support drag-and-drop,
-  keyboard card movement (`[`, `]`, `C`, `Enter`, `Alt`+arrow), and gap-based ordering. Default
-  Waiting and Complete lanes update task status; custom lanes can remain visual-only.
-- **Today**: explainable attention items, severity and summary filters, top-N/collapsible groups,
-  snooze, direct record links, and a 14-day lookahead that includes travel and award deadlines.
+- **Tasks** opens on the board. Filter or save a view, switch to List for bulk changes, or
+  create a recurring task. Move cards between lanes or use Done to complete and archive.
+- **Plan week** shows team commitments beside the board. Drag a card onto a day, or activate
+  its date and choose a day. The planner shows relevant leave, travel and telework for the
+  assignee. Changing a due date keeps the card in place and offers Undo.
+- **Today** groups attention items with reasons, suggested actions, snooze controls and direct
+  record links. Use the board icon to find a task in its lane, or open the 14-day agenda.
+- **Projects** offers portfolio and list views. Open a project's board or use an employee's
+  task count to focus the board on their work. New Task carries over active selections.
 - **Calendar**: dynamically sized month view for task due dates, leave, situational telework,
   travel, and award deadlines. Layers can be toggled independently and filtered by employee.
 - **Tasks**: title-first Quick Add plus a detailed editor with notes, checklists, tags, waiting
@@ -134,10 +139,9 @@ Plan phases 0–6, plus calendar planning, meetings, color themes, and a simple 
 - **Archive**, **Settings** (thresholds, light/dark/system theme, accent palettes, editable
   competencies and board columns, data-health checks, sample data, backup import/export).
 
-Not yet implemented (later phases): recurring-task templates (Phase 7), saved views, bulk actions,
-merge-on-import, useful reporting/print views. See `CHANGELOG.md`.
-
 ## Keyboard shortcuts
+
+`Ctrl+K` opens search and quick actions. Use the arrow keys and Enter to choose a result.
 
 `N` new task · `Q` quick add · `J` quick note · `P` new performance input · `T` Today · `B` Board · `E` Employees ·
 `M` Meetings · on a focused board card: `[`/`]` move, `C` complete, `Enter` open, `Alt`+arrow

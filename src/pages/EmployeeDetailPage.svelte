@@ -337,7 +337,9 @@
       {/snippet}
       {#snippet filters()}
         <div class="header-metrics" aria-label="Employee totals">
-          <span><strong>{openTasks.length}</strong> open tasks</span>
+          <button type="button" class="link" onclick={() => ui.showOnBoard({ employee: employeeId })}>
+            <strong>{openTasks.length}</strong> open tasks · View board
+          </button>
           <span><strong>{overdueTasks.length}</strong> overdue</span>
           <span><strong>{inputs.length}</strong> performance inputs</span>
           <span><strong>{formatDate(employee.lastCheckInDate) || "—"}</strong> last check-in</span>

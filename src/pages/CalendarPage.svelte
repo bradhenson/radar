@@ -17,7 +17,11 @@
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-  let anchor = $state<IsoDate>(app.today);
+  function initialDate() {
+    const date = router.current.param;
+    return date && isValidIsoDate(date) ? date : app.today;
+  }
+  let anchor = $state<IsoDate>(initialDate());
   let filterEmployee = $state("");
   let showTasks = $state(true);
   let showLeave = $state(false);

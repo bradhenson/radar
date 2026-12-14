@@ -1,25 +1,21 @@
-# Workspace design preview
+# RADAR workspace preview
 
-Branch: `codex/workspace-redesign`. This is a reviewable design iteration; it has not been merged into main.
+The redesign is on `codex/radar-workspace`. Open `dist/radar.html` in Edge or run the optional Windows build at `desktop/build/bin/RADAR.exe`. The board is still the starting page.
 
-The focus is Tasks, Telework, Travel, and Leave. The original Work, People, and System navigation order is preserved, the four pages share a header and action pattern, and the app uses quieter surfaces with a blue default accent. Existing palettes and the three appearance choices remain available.
+## Try a planning session
 
-On Tasks, try **Compact cards**, switch between Board and List, and open and close a task. Your filters, sort, density, and horizontal board position return during the same app session. Reloading starts a fresh presentation session; records remain persisted as before.
+1. In **Tasks**, select **Plan week**. Expand a day to review team commitments. Drag a task onto that day or activate the date on its card and choose a day with the keyboard. Check any leave, travel or telework shown for the assignee. The due date changes across RADAR and the card stays in its lane. Use **Undo** to reverse the change.
+2. Select a project label on a card. **Projects** opens that project's details with tasks and linked meetings. Select **Open board** to work on just that project. Choose **New Task** and the active project is already selected.
+3. Select an assignee on the board to visit their profile. The open-task count on a profile or in **Employees** brings their tasks together on the board.
+4. In **Today**, select a summary to narrow the attention queue. Use the board icon beside a task to bring that card into focus. **Next 14 days** opens the full agenda. Select an entry to open its record.
+5. Press **Ctrl+K** to capture work or find a record. Collapse the sidebar for more room on a smaller screen.
 
-On Telework, Travel, and Leave, try the search field, employee filters, Clear filters, and List/Calendar controls. Search covers employee names and relevant visible record fields. Existing pay-period calculations, travel lifecycle groups, dialogs, exports, and task mutations remain in place.
+## What stays local
 
-## Try the build
-
-- Browser: open `dist/radar.html` directly in Edge. No server is needed.
-- Windows desktop: `desktop/build/bin/RADAR.exe`.
-- Settings → Load sample data provides fictional records for an isolated test profile or database.
-
-The data schema and backup format have not changed. No dependencies were added.
+- The week planner reads the same local records as the other views. It always shows the team's commitments, even on a filtered board.
+- Board layout, planner dates and Today filters last for the session. Explicitly saved views remain in settings and travel with backups.
+- No storage migration, runtime service or new dependency is required. **Saved locally** describes the working copy. Use **Export backup** for a separate file.
 
 ## Verification
 
-`npm run check`, `npm test`, and `npm run build` check types, domain behavior, bundling, and offline references. `npm run smoke:file` verifies creation and persistence; `npm run smoke:workspace` covers the redesigned interactions and viewport sizes against the built file in system Edge.
-
-For screenshots, run `RADAR_SCREENSHOTS=/tmp/radar-preview npm run smoke:workspace`.
-
-The Windows executable cross-builds with the `error` WebView2 strategy. Go vet/tests pass. Its launch smoke timed out on the Linux development host; launch and persistence in Windows remain to be checked before a desktop release.
+Run `npm run verify`, then `npm run smoke:file` and `npm run smoke:workspace`. The browser checks use temporary profiles and fictional data. To capture light and dark previews in PowerShell, set `$env:RADAR_SCREENSHOTS = "release/preview"` before running the workspace check. For the Windows build and launch checks, see the [desktop instructions](README.md#optional-windows-desktop-artifact).

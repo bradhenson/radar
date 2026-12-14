@@ -4,6 +4,7 @@
   // navigation. Opened with Ctrl+K or the topbar search button.
   import { app } from "../../stores/app.svelte";
   import { ui } from "../../stores/ui.svelte";
+  import { NAV } from "../../app/navigation";
   import { router } from "../../app/router.svelte";
   import Icon from "./Icon.svelte";
   import { buildSearchIndex, querySearchIndex, searchTypeLabel, type SearchEntry } from "../../domain/rules/search";
@@ -11,23 +12,24 @@
 
   let { onclose }: { onclose: () => void } = $props();
 
-  const PAGES: { page: string; label: string }[] = [
-    { page: "board", label: "Board" },
-    { page: "calendar", label: "Calendar" },
-    { page: "today", label: "Today" },
-    { page: "projects", label: "Projects" },
-    { page: "meetings", label: "Meetings" },
-    { page: "notes", label: "Notes" },
-    { page: "employees", label: "Employees" },
-    { page: "performance", label: "Performance" },
-    { page: "training", label: "Training" },
-    { page: "leave", label: "Leave" },
-    { page: "telework", label: "Telework" },
-    { page: "travel", label: "Travel" },
-    { page: "awards", label: "Awards" },
-    { page: "activity", label: "Activity" },
-    { page: "archive", label: "Archive" },
-    { page: "settings", label: "Settings" }
+  const PAGES = NAV.map(({ page, label }) => ({ page, label: page === "board" ? "Tasks · Board" : label }));
+  const icons: Record<string, string> = {
+    task: "board", employee: "employees", project: "projects", note: "notes",
+    meeting: "meetings", performance: "performance"
+  };
+  type Action = {
+    type: "action";
+    id: string;
+    title: string;
+    subtitle: string;
+    icon: string;
+    run: () => void;
+  };
+  // Only offer capture when it won't replace an editor or open over another dialog.
+  const actions: Action[] = document.querySelector(".form-page, [role=dialog]") ? [] : [
+    { type: "action", id: "add", title: "Quick add task", subtitle: "Capture one or more tasks", icon: "plus", run: () => (ui.quickAddOpen = true) },
+    { type: "action", id: "note", title: "Quick note", subtitle: "Jot down an idea", icon: "notes", run: () => (ui.quickNoteOpen = true) },
+    { type: "action", id: "input", title: "New performance input", subtitle: "Record an accomplishment", icon: "performance", run: () => (ui.performanceFormPrefill = {}) }
   ];
 
   let query = $state("");
@@ -54,9 +56,15 @@
     })
   );
 
-  // Blank query shows nothing rather than every page: the left nav already covers
-  // browsing. Pages stay in the index so typing "trav" still jumps to Travel.
-  let results = $derived(query.trim() ? querySearchIndex(index, query) : []);
+  let results = $derived.by<(Action | SearchEntry)[]>(() => {
+    const text = query.trim().toLowerCase();
+    if (!text) {
+      const shortcuts = index.filter(i => i.type === "page" && ["board", "today", "calendar", "employees", "projects"].includes(i.id));
+      return [...actions, ...shortcuts];
+    }
+    const matches = actions.filter(a => a.title.toLowerCase().includes(text));
+    return [...querySearchIndex(index, text), ...matches];
+  });
 
   $effect(() => {
     void query;
@@ -68,8 +76,12 @@
     return () => opener?.focus();
   });
 
-  function open(item: SearchEntry) {
+  function open(item: SearchEntry | Action) {
     onclose();
+    if (item.type === "action") {
+      item.run();
+      return;
+    }
     switch (item.type) {
       case "task":
         ui.openTaskDetail(item.id);
@@ -107,13 +119,17 @@
     if (e.key === "Escape") {
       e.stopPropagation();
       onclose();
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      if (document.activeElement === inputEl) inputEl?.parentElement?.querySelector("button")?.focus();
+      else inputEl?.focus();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
       move(1);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       move(-1);
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" && e.target === inputEl) {
       const item = results[selected];
       if (item) {
         e.preventDefault();
@@ -131,7 +147,7 @@
         type="text"
         bind:this={inputEl}
         bind:value={query}
-        placeholder="Search tasks, people, projects, notes, inputs…"
+        placeholder="Search records, pages and actions…"
         aria-label="Search everything"
         role="combobox"
         aria-expanded="true"
@@ -145,9 +161,7 @@
       </button>
     </div>
     <div class="results" id="palette-results" role="listbox" aria-label="Search results" bind:this={listEl}>
-      {#if !query.trim()}
-        <p class="no-results">Search tasks, people, projects, notes, meetings, and performance inputs.</p>
-      {:else if results.length === 0}
+      {#if results.length === 0}
         <p class="no-results">No matches. Archived records are searchable on the Archive page.</p>
       {:else}
         {#each results as item, i (item.type + item.id)}
@@ -155,6 +169,7 @@
             type="button"
             id={"palette-item-" + i}
             data-index={i}
+            tabindex="-1"
             role="option"
             aria-selected={i === selected}
             class="result"
@@ -162,15 +177,19 @@
             onclick={() => open(item)}
             onmousemove={() => (selected = i)}
           >
-            <span class="result-type">{searchTypeLabel(item.type)}</span>
+            <span class="result-icon">
+              <Icon name={item.type === "action" ? item.icon : item.type === "page" ? item.id : icons[item.type] ?? "board"} size={18} />
+            </span>
             <span class="result-main">
               <span class="result-title">{item.title}</span>
               {#if item.subtitle}<span class="result-subtitle">{item.subtitle}</span>{/if}
             </span>
+            <span class="result-type">{item.type === "action" ? "Action" : searchTypeLabel(item.type)}</span>
           </button>
         {/each}
       {/if}
     </div>
+    <div class="key-hints"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</div>
   </div>
 </div>
 
@@ -234,7 +253,7 @@
   .no-results { margin: .8rem .6rem 1rem; color: var(--text-muted); font-size: .85rem; }
   .result {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: .6rem;
     width: 100%;
     padding: .45rem .6rem;
@@ -247,8 +266,17 @@
   }
   .result:hover { background: color-mix(in srgb, var(--accent-soft) 38%, transparent); }
   .result.selected { background: var(--accent-soft); }
+  .key-hints {
+    display: flex; align-items: center; gap: .35rem; padding: .7rem 1rem;
+    border-top: 1px solid var(--border); font-size: .75rem; color: var(--text-muted);
+  }
+  kbd { background: var(--surface-2); border-radius: 4px; padding: .05rem .3rem; font-family: inherit; }
+  .result-icon { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none;
+    background: var(--surface-2); color: var(--text-muted); border-radius: 8px; }
+  .selected .result-icon { background: var(--accent-soft); color: var(--accent); }
   .result-type {
-    flex: 0 0 7.2rem;
+    margin-left: auto;
+    text-align: right;
     color: var(--text-muted);
     font-size: .68rem;
     font-weight: 700;

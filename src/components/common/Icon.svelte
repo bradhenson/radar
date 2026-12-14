@@ -4,6 +4,20 @@
   let { name, size = 18 }: { name: string; size?: number } = $props();
 
   const PATHS: Record<string, string> = {
+    sidebar: "M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 4v16",
+    list: "M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5",
+    clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
+    alert: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7.5v5M12 16v.3",
+    flag: "M5 21V5q3.5-2 7 0t7 0v10q-3.5 2-7 0t-7 0",
+    pause: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 9v6M14 9v6",
+    done: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6",
+    progress: "M12 3a9 9 0 1 0 9 9M16 4l1 .5M20 7l.6 1M12 7a5 5 0 0 1 0 10z",
+    inbox: "M3 13l4-9h10l4 9v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h5l1.5 3h5l1.5-3h5",
+    filter: "M3 6h18M6.5 12h11M10 18h4",
+    compact: "M3 5h18v5H3zM3 14h18v5H3z",
+    planner: "M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M3 9h18M9 9v11m6-11v11M8 2v4m8-4v4",
+    arrow: "M4 12h16m-6-6 6 6-6 6",
+    back: "M15 5.5 8.5 12 15 18.5",
     today: "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zm0 4h16M9 3v4m6-4v4m-5.5 7.5l2 2 3.5-3.5",
     board: "M5 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5zm8 0a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5z",
     calendar: "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zm0 4h16M9 3v4m6-4v4M8 14.5h2m3 0h2m-7 3.5h2m3 0h2",

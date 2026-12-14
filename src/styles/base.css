@@ -11,15 +11,15 @@
   color-scheme: light;
 
   /* Neutrals — cool-tinted, low-border, shadow-driven layering */
-  --bg: #f5f6f7;
+  --bg: #f5f7fb;
   --surface: #ffffff;
-  --surface-2: #eff1f2;
+  --surface-2: #edf1f7;
   --surface-elevated: #ffffff;
-  --bucket-bg: #eceff1;
-  --border: #e0e4e6;
-  --border-strong: #cbd2d6;
-  --text: #20292e;
-  --text-muted: #647179;
+  --bucket-bg: #e9eef5;
+  --border: #dee4ed;
+  --border-strong: #cdd6e2;
+  --text: #19243b;
+  --text-muted: #5b6a80;
 
   /* Brand */
   --accent: #3661e4;
@@ -42,8 +42,9 @@
   --avatar-fg: #2b4bad;
 
   /* Shape + depth */
-  --radius: 6px;
-  --radius-lg: 10px;
+  --violet: #7551c3;
+  --radius: 8px;
+  --radius-lg: 13px;
   --shadow-xs: 0 1px 2px rgba(18, 26, 43, 0.06);
   --shadow: 0 1px 3px rgba(18, 26, 43, 0.04);
   --shadow-lg: 0 4px 12px rgba(18, 26, 43, 0.1), 0 20px 48px rgba(18, 26, 43, 0.14);
@@ -52,30 +53,31 @@
      animated with it is neutralized by the reduced-motion gate below. */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --topbar-h: 3.4rem;
+  --topbar-h: 3.75rem;
 }
 
 /* Graphite neutrals keep dense working surfaces distinct in dark mode. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #191c20;
-  --surface: #22262b;
-  --surface-2: #2b3036;
-  --surface-elevated: #262b30;
-  --bucket-bg: #1e2227;
-  --border: #343a40;
-  --border-strong: #4a535c;
-  --text: #e0e5e9;
-  --text-muted: #a1abb4;
+  --bg: #10151f;
+  --surface: #1c2433;
+  --surface-2: #263043;
+  --surface-elevated: #242e40;
+  --bucket-bg: #151d2b;
+  --border: #2a3446;
+  --border-strong: #435066;
+  --text: #eef2fb;
+  --text-muted: #a4b1c6;
 
-  --accent: #4daafc;
-  --accent-hover: #6cbbff;
+  --violet: #b59afb;
+  --accent: #80b6ff;
+  --accent-hover: #a3caff;
   --accent-soft: #1e2f42;
-  --accent-text: #0c1a27;
+  --accent-text: #091930;
 
-  --danger: #ef7186;
-  --warning: #d9b13b;
-  --success: #57c98a;
+  --danger: #ff8d9f;
+  --warning: #f3be69;
+  --success: #57d4aa;
   --overdue-bg: #43222b;
   --overdue-fg: #f4a4b0;
   --duesoon-bg: #3c3420;
@@ -354,8 +356,8 @@ table.data th, table.data td {
   vertical-align: top;
 }
 table.data th {
-  font-size: .75rem;
-  font-weight: 500;
+  font-size: .77rem;
+  font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
   color: var(--text-muted);
@@ -547,11 +549,11 @@ table.data tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accen
    rules (.topbar.svelte-xyz) and dark palette blocks. */
 
 :root[data-look^="glass"] {
-  --bg: #eef1f2;
-  --surface: rgba(255, 255, 255, 0.82);
-  --surface-2: rgba(232, 237, 239, 0.7);
+  --bg: #f6f8fc;
+  --surface: rgba(255, 255, 255, 0.92);
+  --surface-2: rgba(230, 236, 246, 0.72);
   --surface-elevated: rgba(255, 255, 255, 0.94);
-  --bucket-bg: rgba(255, 255, 255, 0.32);
+  --bucket-bg: rgba(224, 231, 243, 0.58);
   --border: rgba(101, 119, 148, 0.17);
   --border-strong: rgba(101, 119, 148, 0.35);
   /* Derived from the live accent so every palette gets a matching tint. */
@@ -565,14 +567,14 @@ table.data tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accen
 }
 
 :root[data-theme="dark"][data-look^="glass"] {
-  --bg: #191c20;
-  --surface: rgba(36, 41, 46, 0.82);
-  --surface-2: rgba(48, 54, 60, 0.7);
-  --surface-elevated: rgba(39, 44, 50, 0.96);
-  --bucket-bg: rgba(28, 32, 36, 0.45);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.17);
-  --accent-soft: color-mix(in srgb, var(--accent) 17%, transparent);
+  --bg: #10151f;
+  --surface: rgba(31, 40, 56, 0.92);
+  --surface-2: rgba(51, 64, 85, 0.63);
+  --surface-elevated: rgba(33, 43, 61, 0.96);
+  --bucket-bg: rgba(21, 29, 43, 0.78);
+  --border: rgba(180, 201, 241, 0.12);
+  --border-strong: rgba(183, 204, 247, 0.26);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --avatar-bg: color-mix(in srgb, var(--accent) 22%, transparent);
   --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
@@ -592,14 +594,14 @@ table.data tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accen
   background:
     radial-gradient(46rem 32rem at 12% -6%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 62%),
     radial-gradient(52rem 36rem at 106% 8%, color-mix(in srgb, #8a9caa 6%, transparent), transparent 64%),
-    radial-gradient(44rem 32rem at 55% 112%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 66%),
+    radial-gradient(44rem 32rem at 55% 112%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 66%),
     var(--bg);
 }
 :root[data-theme="dark"][data-look^="glass"] body::before {
   background:
     radial-gradient(46rem 32rem at 12% -6%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
     radial-gradient(52rem 36rem at 106% 8%, color-mix(in srgb, #8a9caa 5%, transparent), transparent 62%),
-    radial-gradient(44rem 32rem at 55% 114%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 64%),
+    radial-gradient(44rem 32rem at 55% 114%, color-mix(in srgb, #7068c2 8%, transparent), transparent 64%),
     var(--bg);
 }
 /* The shell's own gradient wash would hide the backdrop. */
@@ -695,19 +697,19 @@ table.data tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accen
 @media (prefers-reduced-transparency: reduce) {
   :root[data-look^="glass"] {
     --surface: #ffffff;
-    --surface-2: #eff1f2;
+    --surface-2: #edf1f7;
     --surface-elevated: #ffffff;
-    --bucket-bg: #eceff1;
-    --border: #e0e4e6;
-    --border-strong: #cbd2d6;
+    --bucket-bg: #e9eef5;
+    --border: #dee4ed;
+    --border-strong: #cdd6e2;
   }
   :root[data-theme="dark"][data-look^="glass"] {
-    --surface: #22262b;
-    --surface-2: #2b3036;
-    --surface-elevated: #262b30;
-    --bucket-bg: #1e2227;
-    --border: #343a40;
-    --border-strong: #4a535c;
+    --surface: #1c2433;
+    --surface-2: #263043;
+    --surface-elevated: #242e40;
+    --bucket-bg: #151d2b;
+    --border: #2a3446;
+    --border-strong: #435066;
   }
   :root[data-look^="glass"] body::before { background: var(--bg); }
   :root[data-look^="glass"] .topbar,
@@ -792,8 +794,8 @@ table.data tr.detail-row:hover td:first-child { box-shadow: none; }
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface-2);
+  border-radius: 10px;
+  background: var(--bucket-bg);
 }
 .view-toggle button {
   display: inline-flex;
@@ -803,13 +805,15 @@ table.data tr.detail-row:hover td:first-child { box-shadow: none; }
   min-height: 1.85rem;
   padding: .2rem .7rem;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 7px;
   background: transparent;
   color: var(--text-muted);
   box-shadow: none;
   font-size: .8rem;
 }
+.view-toggle button:hover { color: var(--text); }
 .view-toggle button.active {
+  font-weight: 600;
   background: var(--surface);
   color: var(--text);
   border-color: var(--border);

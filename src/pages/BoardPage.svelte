@@ -1,13 +1,15 @@
 <script lang="ts">
   // Kanban board (plan sections 12.2 and 13): drag-and-drop with a keyboard
   // alternative, filters, gap-based ordering, and direct Done-to-Archive.
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import WorkspaceHeader from "../components/common/WorkspaceHeader.svelte";
   import Icon from "../components/common/Icon.svelte";
   import { app } from "../stores/app.svelte";
   import { ui } from "../stores/ui.svelte";
   import EmptyState from "../components/common/EmptyState.svelte";
   import RichTextView from "../components/common/RichTextView.svelte";
+  import WeekPlanner from "../components/board/WeekPlanner.svelte";
+  import { router } from "../app/router.svelte";
   import RecurringTasks from "../components/board/RecurringTasks.svelte";
   import Dialog from "../components/common/Dialog.svelte";
   import ConfirmDialog from "../components/common/ConfirmDialog.svelte";
@@ -30,7 +32,7 @@
   import { orderBetween } from "../domain/rules/boardOrder";
   import { staleColumnDays } from "../domain/rules/columnAge";
   import { sortTaskListRows, type SortDirection, type TaskListRow, type TaskListSortKey } from "../domain/rules/taskListSort";
-  import { daysSinceTimestamp, formatDate } from "../utils/dates";
+  import { addDays, daysSinceTimestamp, formatDate, formatDateRange } from "../utils/dates";
   import { richTextDocToPlainText } from "../utils/richTextDoc";
 
   // Keep this working set when a full-page editor temporarily unmounts the board.
@@ -42,16 +44,98 @@
   let filterPriority = $state(ui.boardView.priority);
   let summaryFilter = $state<BoardSummaryFilter>(ui.boardView.summary);
   let compact = $state(ui.boardView.compact);
+  let filtersOpen = $state(ui.boardView.filtersOpen);
+  let plannerOpen = $state(ui.boardView.plannerOpen);
+  let selectedId = $state<string>();
+  let planner = $state<WeekPlanner>();
+  let plannerToggle = $state<HTMLButtonElement>();
+  let dateOpener: HTMLButtonElement | undefined;
   let columnStrip: HTMLDivElement | undefined = $state();
   // Capture position while mounted: bindings may already be cleared when the
   // page's destroy callback runs. Restore again when switching List → Board.
   let horizontalPosition = ui.boardView.scrollLeft;
-  $effect(() => { if (columnStrip) columnStrip.scrollLeft = horizontalPosition; });
+  const laneOffsets = ui.boardView.laneOffsets;
+  $effect(() => {
+    const strip = columnStrip;
+    if (!strip) return;
+    // Wait until the cards are mounted and the lane has a scrollable height.
+    const frame = requestAnimationFrame(() => {
+      strip.scrollLeft = horizontalPosition;
+      for (const lane of strip.querySelectorAll<HTMLElement>("[data-lane]")) {
+        lane.scrollTop = laneOffsets.get(lane.dataset.lane!) ?? 0;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  });
   onDestroy(() => {
     ui.boardView = { view, search, employee: filterEmployee, competency: filterCompetency,
       project: filterProject, priority: filterPriority, summary: summaryFilter,
-      sortKey, sortDirection, compact, scrollLeft: horizontalPosition };
+      sortKey, sortDirection, compact, filtersOpen, plannerOpen, laneOffsets, scrollLeft: horizontalPosition };
   });
+
+  // Reach the exact task from Today even if it is far down a custom lane.
+  onMount(() => {
+    const id = ui.boardTarget;
+    if (!id) return;
+    ui.boardTarget = "";
+    const frame = requestAnimationFrame(() => {
+      const card = Array.from(columnStrip?.querySelectorAll<HTMLElement>("[data-card-id]") ?? [])
+        .find(el => el.dataset.cardId === id);
+      card?.scrollIntoView({ block: "center", inline: "nearest" });
+      card?.querySelector<HTMLButtonElement>(".card-open")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  async function schedule(task: Task, opener: HTMLButtonElement) {
+    dateOpener = opener;
+    selectedId = task.id;
+    plannerOpen = true;
+    if (task.startDate && task.startDate > addDays(app.today, 6) && !task.dueDate) {
+      ui.plannerStart = task.startDate;
+    } else if (task.dueDate && task.dueDate > addDays(app.today, 6)) {
+      ui.plannerStart = addDays(task.dueDate, -3);
+    } else {
+      ui.plannerStart = "";
+    }
+    ui.plannerDay = "";
+    await tick();
+    await planner?.focusDays();
+  }
+
+  function cancelSchedule() {
+    selectedId = undefined;
+    if (dateOpener?.isConnected) dateOpener.focus();
+    else plannerToggle?.focus();
+    dateOpener = undefined;
+  }
+
+  function togglePlanner() {
+    selectedId = undefined;
+    plannerOpen = !plannerOpen;
+    if (!plannerOpen) plannerToggle?.focus();
+  }
+
+  function dateLabel(task: Task) {
+    const date = task.dueDate;
+    if (!date) return "Set date";
+    if (date === app.today) return "Today";
+    if (date === addDays(app.today, 1)) return "Tomorrow";
+    const short = formatDateRange(date, undefined, { withYear: date.slice(0, 4) !== app.today.slice(0, 4) });
+    return date < app.today ? "Overdue · " + short : short;
+  }
+
+  function createInView(defaults: Partial<Task> = {}) {
+    const project = app.activeProjects.find(p => p.id === filterProject);
+    const employee = app.activeEmployees.find(e => e.id === filterEmployee);
+    ui.openNewTask({
+      ...(project && { projectId: project.id }),
+      ...(employee && { employeeId: employee.id }),
+      ...(filterCompetency && { competencyId: filterCompetency }),
+      ...(filterPriority && { priority: filterPriority as TaskPriority }),
+      ...defaults
+    });
+  }
 
   // The Recurring view owns its form; the header's primary button opens it.
   let recurringView: ReturnType<typeof RecurringTasks> | undefined = $state();
@@ -66,7 +150,12 @@
   function openTask(id: string) {
     // A focused/clicked card can scroll into view before a scroll event is
     // delivered. Capture synchronously before the full-page editor opens.
-    if (columnStrip) horizontalPosition = columnStrip.scrollLeft;
+    if (columnStrip) {
+      horizontalPosition = columnStrip.scrollLeft;
+      for (const lane of columnStrip.querySelectorAll<HTMLElement>("[data-lane]")) {
+        laneOffsets.set(lane.dataset.lane!, lane.scrollTop);
+      }
+    }
     ui.openTaskDetail(id);
   }
 
@@ -82,7 +171,9 @@
       if (filterPriority && t.priority !== filterPriority) return false;
       if (search) {
         const q = search.toLowerCase();
-        const hay = `${t.title} ${richTextDocToPlainText(t.description)} ${t.tags.join(" ")} ${app.employeeName(t.employeeId)}`.toLowerCase();
+        const project = app.projects.find(p => p.id === t.projectId);
+        const hay = [t.title, richTextDocToPlainText(t.description), ...t.tags, app.employeeName(t.employeeId),
+          project?.name, project?.shortName].join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -341,9 +432,11 @@
     filterProject = "";
     filterPriority = "";
     summaryFilter = "";
+    filtersOpen = false;
   }
 
   function cancelTransientState() {
+    if (!draggingId && selectedId) cancelSchedule();
     cancelDrag();
     cancelColumnRename();
   }
@@ -441,6 +534,17 @@
     Boolean(search || filterEmployee || filterCompetency || filterProject || filterPriority || summaryFilter)
   );
 
+  let filterCount = $derived([filterEmployee, filterCompetency, filterProject, filterPriority].filter(Boolean).length);
+  let boardFilters = $derived<{ value: BoardSummaryFilter; icon: string; label: string; count: number }[]>([
+    { value: "", icon: "board", label: "All tasks", count: boardStats.total },
+    { value: "due_soon", icon: "clock", label: "Due soon", count: boardStats.dueSoon },
+    { value: "overdue", icon: "alert", label: "Overdue", count: boardStats.overdue },
+    { value: "waiting", icon: "pause", label: "Waiting", count: boardStats.waiting },
+    { value: "priority", icon: "flag", label: "High priority", count: boardStats.priority }
+  ]);
+
+  const laneIcons: Record<string, string> = { inbox: "inbox", in_progress: "progress", complete: "done", waiting: "pause" };
+
   // --- saved views -----------------------------------------------------------
   // A view is a named copy of the filters above. Picking one applies it; the
   // menu shows a view as selected only while the filters still match it.
@@ -473,6 +577,7 @@
     filterProject = filters.project;
     filterPriority = filters.priority;
     summaryFilter = filters.summary;
+    filtersOpen = Boolean(filterEmployee || filterProject || filterCompetency || filterPriority);
   }
 
   function openSaveView() {
@@ -538,32 +643,24 @@
   <WorkspaceHeader title="Tasks" section="Work">
     {#snippet meta()}
       <div class="view-toggle" role="group" aria-label="Task view">
-        <button type="button" class:active={view === "board"} aria-pressed={view === "board"} onclick={() => (view = "board")}>Board</button>
-        <button type="button" class:active={view === "list"} aria-pressed={view === "list"} onclick={() => (view = "list")}>List</button>
-        <button type="button" class:active={view === "recurring"} aria-pressed={view === "recurring"} onclick={() => (view = "recurring")}>Recurring</button>
+        <button type="button" class:active={view === "board"} aria-pressed={view === "board"} onclick={() => (view = "board")}><Icon name="board" size={16} /> Board</button>
+        <button type="button" class:active={view === "list"} aria-pressed={view === "list"} onclick={() => { selectedId = undefined; view = "list"; }}><Icon name="list" size={16} /> List</button>
+        <button type="button" class:active={view === "recurring"} aria-pressed={view === "recurring"} onclick={() => { selectedId = undefined; view = "recurring"; }}><Icon name="review" size={16} /> Recurring</button>
       </div>
-    {/snippet}
-    {#snippet filters()}
-    {#if view !== "recurring"}
-    <div class="filter-pills board-stats" aria-label="Quick board filters">
-      <button type="button" class:active={!summaryFilter} aria-pressed={!summaryFilter} onclick={() => (summaryFilter = "")}><strong>{boardStats.total}</strong> tasks</button>
-      <button type="button" class:warn={boardStats.dueSoon > 0} class:active={summaryFilter === "due_soon"} aria-pressed={summaryFilter === "due_soon"} onclick={() => toggleSummaryFilter("due_soon")}><strong>{boardStats.dueSoon}</strong> due soon</button>
-      <button type="button" class:alert={boardStats.overdue > 0} class:active={summaryFilter === "overdue"} aria-pressed={summaryFilter === "overdue"} onclick={() => toggleSummaryFilter("overdue")}><strong>{boardStats.overdue}</strong> overdue</button>
-      <button type="button" class:active={summaryFilter === "waiting"} aria-pressed={summaryFilter === "waiting"} onclick={() => toggleSummaryFilter("waiting")}><strong>{boardStats.waiting}</strong> waiting</button>
-      <button type="button" class:alert={boardStats.priority > 0} class:active={summaryFilter === "priority"} aria-pressed={summaryFilter === "priority"} onclick={() => toggleSummaryFilter("priority")}><strong>{boardStats.priority}</strong> high priority</button>
-    </div>
-    {/if}
     {/snippet}
     {#snippet actions()}
       {#if view === "board"}
-        <button class="density-toggle" type="button" aria-pressed={compact} onclick={() => (compact = !compact)} title="Hide descriptions and checklist previews for a denser board">
-          {compact ? "✓ Compact cards" : "Compact cards"}
+        <button class="density-toggle" type="button" aria-label={compact ? "✓ Compact cards" : "Compact cards"} aria-pressed={compact} onclick={() => (compact = !compact)} title="Compact cards">
+          <Icon name="compact" size={17} /><span>Compact</span>
+        </button>
+        <button class="toggle-plan" type="button" bind:this={plannerToggle} aria-pressed={plannerOpen} onclick={togglePlanner}>
+          <Icon name="planner" size={17} /> Plan week
         </button>
       {/if}
       {#if view === "recurring"}
-        <button type="button" class="primary board-new-task" onclick={() => recurringView?.openForm()}>+ New Recurring Task</button>
+        <button type="button" class="primary board-new-task" onclick={() => recurringView?.openForm()}><Icon name="plus" size={17} /> New Recurring Task</button>
       {:else}
-        <button type="button" class="primary board-new-task" onclick={() => ui.openNewTask()}>+ New Task</button>
+        <button type="button" class="primary board-new-task" onclick={() => createInView()}><Icon name="plus" size={18} /> New Task</button>
       {/if}
     {/snippet}
   </WorkspaceHeader>
@@ -571,52 +668,82 @@
   {#if view === "recurring"}
     <RecurringTasks bind:this={recurringView} />
   {:else}
-  <div class="board-toolbar" aria-label="Board filters">
-    <div class="search-field">
-      <Icon name="search" size={15} />
-      <input type="search" placeholder="Search tasks" bind:value={search} aria-label="Search tasks" />
+  <div class="board-toolbar">
+    <div class="board-stats" role="group" aria-label="Quick board filters">
+      {#each boardFilters as f (f.value)}
+        <button type="button" class:active={summaryFilter === f.value} aria-pressed={summaryFilter === f.value}
+          data-filter={f.value} onclick={() => f.value ? toggleSummaryFilter(f.value) : (summaryFilter = "")}>
+          <Icon name={f.icon} size={16} /> {f.label} <strong>{f.count}</strong>
+        </button>
+      {/each}
     </div>
-    <select bind:value={filterEmployee} aria-label="Filter by employee">
-      <option value="">All employees</option>
-      {#each app.activeEmployees as e (e.id)}<option value={e.id}>{e.displayName}</option>{/each}
-    </select>
-    <select bind:value={filterCompetency} aria-label="Filter by competency">
-      <option value="">All competencies</option>
-      {#each app.competencyList as c (c.id)}<option value={c.id}>{c.code}</option>{/each}
-    </select>
-    <select bind:value={filterProject} aria-label="Filter by project">
-      <option value="">All projects</option>
-      <option value={ANY_PROJECT}>Any project</option>
-      <option value={NO_PROJECT}>No project (competency work)</option>
-      {#each app.activeProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-    </select>
-    <select bind:value={filterPriority} aria-label="Filter by priority">
-      <option value="">All priorities</option>
-      {#each TASK_PRIORITIES as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
-    </select>
-    {#if anyFilter}
-      <button type="button" class="clear-filters" onclick={clearFilters}>Clear filters</button>
-    {/if}
-    <div class="saved-views">
-      {#if savedViews.length > 0}
-        <select
-          aria-label="Saved views"
-          value={activeView?.id ?? ""}
-          onchange={(e) => applyView(e.currentTarget.value)}
-        >
-          <option value="">{activeView ? "Saved views" : "Saved views…"}</option>
-          {#each savedViews as v (v.id)}<option value={v.id}>{v.name}</option>{/each}
-        </select>
-      {/if}
-      {#if activeView}
-        <button type="button" class="clear-filters" onclick={() => (pendingViewDelete = activeView)}>Delete view</button>
-      {:else if anyFilter}
-        <button type="button" class="clear-filters" onclick={openSaveView}>Save view</button>
-      {/if}
+    <div class="tools">
+      <div class="search-field">
+        <Icon name="search" size={16} />
+        <input type="search" placeholder="Search tasks" bind:value={search} aria-label="Search tasks" />
+      </div>
+      <button class="filter-toggle" type="button" aria-expanded={filtersOpen} onclick={() => (filtersOpen = !filtersOpen)}>
+        <Icon name="filter" size={16} /> Filters{filterCount ? " · " + filterCount : ""}
+      </button>
     </div>
   </div>
-
-  {#if visibleTasks.length === 0 && anyFilter}
+  {#if filtersOpen}
+    <div class="filter-fields" role="group" aria-label="Board filters">
+      <select bind:value={filterEmployee} aria-label="Filter by employee">
+        <option value="">All employees</option>
+        {#each app.employees.filter(e => !e.isArchived && (e.activeStatus === "active" || e.id === filterEmployee)) as e (e.id)}<option value={e.id}>{e.displayName}</option>{/each}
+      </select>
+      <select bind:value={filterCompetency} aria-label="Filter by competency">
+        <option value="">All competencies</option>
+        {#each app.competencyList as c (c.id)}<option value={c.id}>{c.code}</option>{/each}
+      </select>
+      <select bind:value={filterProject} aria-label="Filter by project">
+        <option value="">All projects</option>
+        <option value={ANY_PROJECT}>Any project</option>
+        <option value={NO_PROJECT}>No project (competency work)</option>
+        {#each app.projects.filter(p => !p.isArchived && (p.status === "active" || p.id === filterProject)) as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+      </select>
+      <select bind:value={filterPriority} aria-label="Filter by priority">
+        <option value="">All priorities</option>
+        {#each TASK_PRIORITIES as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
+      </select>
+    </div>
+  {/if}
+  {#if anyFilter || savedViews.length}
+    <div class="current-view">
+      {#if !filtersOpen}
+        {#if filterEmployee}<button type="button" class="applied" onclick={() => (filterEmployee = "")}>{app.employeeName(filterEmployee)} <Icon name="close" size={13} /></button>{/if}
+        {#if filterProject}
+          <button type="button" class="applied" onclick={() => (filterProject = "")}>
+            {filterProject === ANY_PROJECT ? "Any project" : filterProject === NO_PROJECT ? "No project" : app.projects.find(p => p.id === filterProject)?.name ?? "Project"} <Icon name="close" size={13} />
+          </button>
+        {/if}
+        {#if filterCompetency}<button type="button" class="applied" onclick={() => (filterCompetency = "")}>{app.competencyCode(filterCompetency)} <Icon name="close" size={13} /></button>{/if}
+        {#if filterPriority}<button type="button" class="applied" onclick={() => (filterPriority = "")}>{priorityLabel(filterPriority as TaskPriority)} <Icon name="close" size={13} /></button>{/if}
+      {/if}
+      {#if anyFilter}
+        <button type="button" class="clear-filters" onclick={clearFilters}>Clear filters</button>
+      {/if}
+      <div class="saved-views">
+        {#if savedViews.length > 0}
+          <select
+            aria-label="Saved views"
+            value={activeView?.id ?? ""}
+            onchange={(e) => applyView(e.currentTarget.value)}
+          >
+            <option value="">{activeView ? "Saved views" : "Saved views…"}</option>
+            {#each savedViews as v (v.id)}<option value={v.id}>{v.name}</option>{/each}
+          </select>
+        {/if}
+        {#if activeView}
+          <button type="button" class="clear-filters" onclick={() => (pendingViewDelete = activeView)}>Delete view</button>
+        {:else if anyFilter}
+          <button type="button" class="clear-filters" onclick={openSaveView}>Save view</button>
+        {/if}
+      </div>
+    </div>
+  {/if}
+  {#if visibleTasks.length === 0 && anyFilter && view === "list"}
     <EmptyState
       message="No tasks match this view."
       hint="Create a task or clear one or more filters."
@@ -753,7 +880,12 @@
       </div>
     {/if}
   {:else}
-    <div class="columns" aria-label="Task board" bind:this={columnStrip} onscroll={(e) => (horizontalPosition = e.currentTarget.scrollLeft)}>
+    <div class="board-body" class:planning={plannerOpen}>
+    {#if !visibleTasks.length && anyFilter}
+      <EmptyState message="No tasks match this view." hint="Create a task or clear one or more filters." />
+    {:else}
+    <div class="columns" aria-label="Task board" bind:this={columnStrip}
+      onscroll={(e) => { if (e.currentTarget.isConnected) horizontalPosition = e.currentTarget.scrollLeft; }}>
       {#each columns as col (col.column.id)}
         <section
           class="column bucket-{col.column.id}"
@@ -766,49 +898,58 @@
             if (e.currentTarget === e.target) dropTarget = undefined;
           }}
         >
-          <!-- During rename the header intentionally drops its button role and tab stop so the text input is the only interactive element. -->
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <header
-            class="bucket-header"
-            draggable={renamingColumnId !== col.column.id}
-            role={renamingColumnId === col.column.id ? undefined : "button"}
-            tabindex={renamingColumnId === col.column.id ? undefined : 0}
-            aria-label={renamingColumnId === col.column.id ? undefined : `Drag ${col.column.label} column to reorder. Press F2 to rename.`}
-            title={renamingColumnId === col.column.id ? undefined : "Drag to reorder column. Double-click its name or press F2 to rename."}
-            ondragstart={(e) => onColumnDragStart(e, col.column.id)}
-            ondragover={(e) => onColumnDragOver(e, col.column.id)}
-            ondrop={(e) => void onColumnDrop(e, col.column.id)}
-            ondragend={onColumnDragEnd}
-            onkeydown={(e) => onColumnKeydown(e, col.column)}
-          >
-            <!-- F2 on the keyboard-accessible header provides the equivalent action. -->
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div class="bucket-title" ondblclick={(e) => beginColumnRenameFromDoubleClick(e, col.column)}>
-              <span class="bucket-color" aria-hidden="true"></span>
-              {#if renamingColumnId === col.column.id}
-                <input
-                  class="column-name-input"
-                  bind:this={columnRenameInput}
-                  bind:value={columnRenameDraft}
-                  type="text"
-                  maxlength="80"
-                  aria-label={`Column name for ${col.column.label}`}
-                  onkeydown={(e) => onColumnRenameKeydown(e, col.column)}
-                  onblur={() => void saveColumnRename(col.column)}
-                  onpointerdown={(e) => e.stopPropagation()}
-                  ondragstart={(e) => e.preventDefault()}
-                  ondblclick={(e) => e.stopPropagation()}
-                />
-              {:else}
-                <span class="bucket-label">{col.column.label}</span>
-              {/if}
-            </div>
-            <span class="count">{col.tasks.length}</span>
-          </header>
-          <div class="bucket-add">
-            <button type="button" class="add-card-button" onclick={() => ui.openNewTask({ boardColumnId: col.column.id })}>+ Add task</button>
+          <div class="bucket-row">
+            <!-- During rename the header intentionally drops its button role and tab stop so the text input is the only interactive element. -->
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <header
+              class="bucket-header"
+              draggable={renamingColumnId !== col.column.id}
+              role={renamingColumnId === col.column.id ? undefined : "button"}
+              tabindex={renamingColumnId === col.column.id ? undefined : 0}
+              aria-label={renamingColumnId === col.column.id ? undefined : `Drag ${col.column.label} column to reorder. Press F2 to rename.`}
+              title={renamingColumnId === col.column.id ? undefined : "Drag to reorder column. Double-click its name or press F2 to rename."}
+              ondragstart={(e) => onColumnDragStart(e, col.column.id)}
+              ondragover={(e) => onColumnDragOver(e, col.column.id)}
+              ondrop={(e) => void onColumnDrop(e, col.column.id)}
+              ondragend={onColumnDragEnd}
+              onkeydown={(e) => onColumnKeydown(e, col.column)}
+            >
+              <!-- F2 on the keyboard-accessible header provides the equivalent action. -->
+              <!-- svelte-ignore a11y_no_static_element_interactions -->
+              <div class="bucket-title" ondblclick={(e) => beginColumnRenameFromDoubleClick(e, col.column)}>
+                <span class="bucket-color" aria-hidden="true"><Icon name={laneIcons[col.column.id] ?? "board"} size={18} /></span>
+                {#if renamingColumnId === col.column.id}
+                  <input
+                    class="column-name-input"
+                    bind:this={columnRenameInput}
+                    bind:value={columnRenameDraft}
+                    type="text"
+                    maxlength="80"
+                    aria-label={`Column name for ${col.column.label}`}
+                    onkeydown={(e) => onColumnRenameKeydown(e, col.column)}
+                    onblur={() => void saveColumnRename(col.column)}
+                    onpointerdown={(e) => e.stopPropagation()}
+                    ondragstart={(e) => e.preventDefault()}
+                    ondblclick={(e) => e.stopPropagation()}
+                  />
+                {:else}
+                  <span class="bucket-label">{col.column.label}</span>
+                {/if}
+              </div>
+              <span class="count">{col.tasks.length}</span>
+            </header>
+            <button type="button" class="add-card-button" title={"Add task to " + col.column.label}
+              aria-label={"Add task to " + col.column.label} onclick={() => createInView({ boardColumnId: col.column.id })}><Icon name="plus" size={19} /></button>
           </div>
-          <div class="cards">
+          <!-- Edge can deliver a final scroll event after detaching the lane,
+               at which point scrollTop reads zero even on a long lane. -->
+          <div class="cards" data-lane={col.column.id}
+            onscroll={(e) => { if (e.currentTarget.isConnected) laneOffsets.set(col.column.id, e.currentTarget.scrollTop); }}>
+            {#if !col.tasks.length}
+              <button type="button" class="empty-lane" onclick={() => createInView({ boardColumnId: col.column.id })}>
+                <Icon name="plus" size={16} /> Add task
+              </button>
+            {/if}
             {#each col.tasks as task, i (task.id)}
               {#if dropTarget?.columnId === col.column.id && dropTarget.index === i && draggingId !== task.id}
                 <div class="placeholder" aria-hidden="true"></div>
@@ -816,28 +957,43 @@
               {@const ds = dueState(task, app.today, app.settings.dueSoonDays)}
               {@const statusDiverges = col.column.mapsToStatus && col.column.mapsToStatus !== task.status}
               {@const columnDays = col.column.mapsToStatus === "complete" ? undefined : staleColumnDays(task, app.today, app.settings.taskStaleDays)}
+              {@const items = cardChecklist(task.id)}
+              {@const progress = items.filter(c => c.isComplete).length}
+              {@const project = app.projects.find(p => p.id === task.projectId && !p.isArchived)}
               <article
                 class="task-card"
+                class:compact
+                class:scheduling={selectedId === task.id}
                 class:dragging={draggingId === task.id}
                 data-card-id={task.id}
                 draggable="true"
                 ondragstart={(e) => onDragStart(e, task)}
                 ondragend={cancelDrag}
               >
+                {#if task.projectId || task.priority === "high" || task.priority === "critical"}
+                  <div class="attributes">
+                    {#if task.projectId}
+                      <button class="project-link" type="button" disabled={!project}
+                        title={project?.name} onclick={() => router.go("projects", task.projectId)}>
+                        <Icon name="projects" size={14} /><span>{app.projectName(task.projectId)}</span>
+                      </button>
+                    {/if}
+                    {#if task.priority === "high" || task.priority === "critical"}
+                      <span class="priority" class:critical={task.priority === "critical"}><Icon name="flag" size={13} />{priorityLabel(task.priority)}</span>
+                    {/if}
+                  </div>
+                {/if}
                 <!-- A dedicated button carries card navigation and keyboard
                      movement. The checklist and action buttons remain real,
                      separate controls rather than nested inside role=button. -->
                 <button
                   type="button"
                   class="card-open"
-                  title="Enter opens · [ ] move between columns · Alt+↑/↓ reorder · C marks done and archives"
+                    title="Enter opens · [ ] move between columns · Alt+↑/↓ reorder · C marks done and archives"
                   onclick={() => openTask(task.id)}
                   onkeydown={(e) => onCardKeydown(e, task)}
                 >
                   <span class="card-title">{task.title}</span>
-                  {#if task.projectId}
-                    <span class="card-context">{app.projectName(task.projectId)}</span>
-                  {/if}
                   {#if task.tags.length}
                     <span class="card-tags">
                       {#each task.tags.slice(0, CARD_TAG_LIMIT) as tag (tag)}<span class="card-tag">{tag}</span>{/each}
@@ -847,16 +1003,8 @@
                   {#if !compact && task.showOnCard === "description" && task.description}
                     <div class="card-preview"><RichTextView value={task.description} compact /></div>
                   {/if}
-                  {#if task.priority === "high" || task.priority === "critical" || ds === "overdue" || ds === "due_today" || ds === "due_soon" || (task.dueDate && task.status !== "complete") || task.status === "waiting" || task.status === "complete" || statusDiverges || columnDays !== undefined || (checklistProgress(task.id) && task.showOnCard !== "checklist")}
+                  {#if task.status === "waiting" || task.status === "complete" || statusDiverges || columnDays !== undefined}
                     <span class="card-meta">
-                      {#if task.priority === "high" || task.priority === "critical"}
-                        <span class="badge priority-{task.priority}">{task.priority === "critical" ? "Critical" : "High"}</span>
-                      {/if}
-                      {#if ds === "overdue" || ds === "due_today" || ds === "due_soon"}
-                        <span class="badge {ds}">{DUE_STATE_LABELS[ds]} {task.dueDate ? formatDate(task.dueDate) : ""}</span>
-                      {:else if task.dueDate && task.status !== "complete"}
-                        <span class="badge">{formatDate(task.dueDate)}</span>
-                      {/if}
                       {#if task.status === "waiting"}
                         <span class="badge warning" title="Waiting">
                           Waiting {daysSinceTimestamp(task.waitingSince ?? task.updatedAt, app.today)}d
@@ -871,14 +1019,10 @@
                       {#if statusDiverges && task.status !== "waiting" && task.status !== "complete"}
                         <span class="badge" title="Task status differs from what this column implies">{statusLabel(task.status)}</span>
                       {/if}
-                      {#if checklistProgress(task.id) && task.showOnCard !== "checklist"}
-                        <span class="badge checklist-badge">{checklistProgress(task.id)}</span>
-                      {/if}
                     </span>
                   {/if}
                 </button>
                 {#if !compact && task.showOnCard === "checklist"}
-                  {@const items = cardChecklist(task.id)}
                   {#if items.length}
                     <ul class="card-checklist">
                       {#each items.slice(0, CARD_CHECKLIST_LIMIT) as item (item.id)}
@@ -900,41 +1044,41 @@
                     {/if}
                   {/if}
                 {/if}
-                <!-- An unassigned card says nothing about its assignee: the
-                     absence of a name is the signal, and "Unassigned" on most
-                     cards was noise. The footer appears only when it has content. -->
-                {#if task.employeeId || task.recurrenceTemplateId || (task.showOnCard === "checklist" && checklistProgress(task.id))}
+                {#if items.length}
+                  <div class="check-progress">
+                    <progress value={progress} max={items.length} aria-label="Checklist progress"></progress>
+                    <span>{progress}/{items.length}</span>
+                  </div>
+                {/if}
+                {#if task.status !== "complete" || task.employeeId || task.recurrenceTemplateId}
                   <div class="card-footer">
-                    {#if task.employeeId}
-                      <span class="assignee">
-                        <span class="avatar" aria-hidden="true">{employeeInitials(task.employeeId)}</span>
-                        <span>{app.employeeName(task.employeeId)}</span>
-                      </span>
+                    {#if task.status !== "complete"}
+                      <button type="button" class="set-date {ds}"
+                        aria-label={"Schedule " + task.title + (task.dueDate ? ", " + DUE_STATE_LABELS[ds] + " " + formatDate(task.dueDate) : "")}
+                        title={task.dueDate ? "Change due date · " + formatDate(task.dueDate) : "Set due date"}
+                        onclick={e => void schedule(task, e.currentTarget)}>
+                        <Icon name={ds === "due_soon" ? "clock" : ds === "overdue" ? "alert" : "calendar"} size={14} /> {dateLabel(task)}
+                      </button>
                     {/if}
                     {#if task.recurrenceTemplateId}
-                      <!-- A mark, not a control: where the schedule lives is the Recurring view. -->
                       <span class="recurring-mark" title={recurringLabel(task)}>
-                        <Icon name="review" size={12} />
-                        <span>Repeats</span>
-                        <span class="sr-only">. {recurringLabel(task)}</span>
+                        <Icon name="review" size={14} />
+                        <span class="sr-only">{recurringLabel(task)}</span>
                       </span>
                     {/if}
-                    {#if task.showOnCard === "checklist" && checklistProgress(task.id)}
-                      <span class="badge checklist-badge" style="margin-left:auto">{checklistProgress(task.id)}</span>
+                    {#if task.employeeId}
+                      <button type="button" class="assignee" title={"Open " + app.employeeName(task.employeeId)}
+                        onclick={() => router.go("employees", task.employeeId)}>
+                        <span class="avatar" aria-hidden="true">{employeeInitials(task.employeeId)}</span>
+                        <span>{app.employeeName(task.employeeId)}</span>
+                      </button>
                     {/if}
                   </div>
                 {/if}
-                <div class="card-actions">
-                  <button
-                    type="button"
-                    title="Mark done and move to Archive"
-                    aria-label="Mark task done and move to Archive"
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      void markDone(task);
-                    }}>Done</button
-                  >
-                </div>
+                <button class="done-action" type="button" title="Mark done and move to Archive"
+                  aria-label="Mark task done and move to Archive" onclick={() => void markDone(task)}>
+                  <Icon name="check" size={13} />
+                </button>
               </article>
             {/each}
             {#if dropTarget?.columnId === col.column.id && dropTarget.index >= col.tasks.filter((t) => t.id !== draggingId).length}
@@ -943,6 +1087,12 @@
           </div>
         </section>
       {/each}
+    </div>
+    {/if}
+    {#if plannerOpen}
+      <WeekPlanner bind:this={planner} {draggingId} {selectedId} oncancel={cancelSchedule} onclose={togglePlanner}
+        ondropcard={cancelDrag} oncreate={dueDate => createInView({ dueDate })} />
+    {/if}
     </div>
   {/if}
   {/if}
@@ -1033,10 +1183,17 @@
     flex-direction: column;
     height: calc(100vh - var(--topbar-h));
   }
-  .density-toggle { color: var(--text-muted); background: transparent; border-color: transparent; box-shadow: none; font-size: .78rem; }
-  .density-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
-  .search-field { display: flex; align-items: center; gap: .45rem; color: var(--text-muted); padding-left: .5rem; }
-  .search-field input { min-width: 0; }
+  .board-page :global(.workspace-header) { margin-bottom: .95rem; }
+  .board-page :global(.workspace-heading) { gap: .65rem 1.25rem; }
+  .density-toggle, .toggle-plan, .board-new-task, .filter-toggle, .applied {
+    display: inline-flex; align-items: center; justify-content: center; gap: .45rem; white-space: nowrap;
+    font-size: .84rem; min-height: 2.25rem;
+  }
+  .density-toggle { color: var(--text-muted); background: transparent; border-color: transparent; box-shadow: none; }
+  .density-toggle:hover { background: var(--surface-2); }
+  .density-toggle[aria-pressed="true"], .toggle-plan[aria-pressed="true"], .filter-toggle[aria-expanded="true"], .applied {
+    background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  }
   /* The board pins itself to the window so lanes scroll internally. The list is
      an ordinary document that grows with its rows, so it takes normal page flow
      and lets the window scroll instead. */
@@ -1081,68 +1238,49 @@
     padding: .1rem .55rem;
     font-size: .78rem;
   }
-  .board-toolbar {
-    display: grid;
-    grid-template-columns: minmax(12rem, 1.5fr) repeat(4, minmax(7rem, 1fr)) auto;
-    gap: .45rem;
-    align-items: center;
-    padding: .65rem;
-    margin-bottom: .85rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--surface) 88%, var(--bg));
-    box-shadow: var(--shadow);
+  .board-toolbar, .board-stats, .tools, .current-view, .search-field {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
   }
-  .search-field input,
-  .board-toolbar select {
-    width: 100%;
-    min-height: 2.15rem;
+  .board-toolbar { justify-content: space-between; margin-bottom: 1rem; flex-shrink: 0; }
+  .board-stats { gap: .25rem; }
+  .board-stats button {
+    display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .6rem;
+    background: transparent; color: var(--text-muted); border: 1px solid transparent;
+    box-shadow: none; font-size: .82rem; white-space: nowrap;
   }
-  .pill-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .35rem;
-    min-height: 2.15rem;
-    margin: 0;
-    padding: .3rem .65rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text-muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .pill-toggle.active {
-    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .clear-filters {
-    min-height: 2.15rem;
-    white-space: nowrap;
-  }
+  .board-stats button:hover { background: var(--surface-2); color: var(--text); }
+  .board-stats button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .board-stats strong { font-size: .74rem; font-weight: 650; border-radius: .35rem; padding: .04rem .33rem; background: var(--surface-2); }
+  .board-stats .active strong { background: var(--accent-soft); }
+  .board-stats [data-filter="priority"] :global(svg), .board-stats [data-filter="overdue"] :global(svg) { color: var(--danger); }
+  .board-stats [data-filter="due_soon"] :global(svg) { color: var(--warning); }
+  .tools { flex-wrap: nowrap; }
+  .search-field { flex-wrap: nowrap; gap: 0; position: relative; color: var(--text-muted); min-width: 0; }
+  .search-field :global(svg) { position: absolute; left: .7rem; pointer-events: none; }
+  .search-field input { padding-left: 2rem; width: 12rem; min-width: 0; font-size: .82rem; }
+  .filter-toggle { min-height: 2.1rem; padding-inline: .7rem; }
+  .filter-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+  .current-view { margin-bottom: 1rem; }
+  .clear-filters, .applied { min-height: 1.9rem; font-size: .8rem; padding: .2rem .55rem; }
+  .applied { white-space: normal; overflow-wrap: anywhere; }
+  .current-view select { min-height: 1.9rem; max-width: min(14rem, 40vw); font-size: .8rem; padding-block: .2rem; }
+  .board-body { flex: 1; min-height: 17rem; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); container-type: inline-size; }
+  .board-body.planning { grid-template-columns: minmax(0, 1fr) clamp(18rem, 22vw, 22rem); gap: 1rem; }
   .columns {
-    display: flex;
-    gap: .85rem;
-    align-items: flex-start;
-    overflow-x: auto;
-    padding: .15rem .15rem .5rem;
-    flex: 1;
-    /* Floor for absurdly short windows; the page then scrolls inside main. */
-    min-height: 14rem;
+    display: flex; gap: .9rem; overflow-x: auto; padding: 0 0 .4rem;
   }
   .column {
-    background: var(--bucket-bg);
-    border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-    border-radius: var(--radius-lg);
-    min-width: 17.5rem;
-    width: 17.5rem;
-    flex-shrink: 0;
-    max-height: 100%;
-    display: flex;
-    flex-direction: column;
-    box-shadow: none;
+    background: var(--bucket-bg); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); min-width: 16rem; flex: 1 0 0; max-width: 26rem;
+    display: flex; flex-direction: column;
+  }
+  @container (min-width: 68rem) and (max-width: 92rem) {
+    .planning .columns { gap: .6rem; }
+    .planning .column { min-width: 12rem; }
+    .planning .task-card { padding-inline: .65rem; }
+    .planning .card-footer { flex-wrap: nowrap; }
+    .planning .set-date { flex: none; }
+    .planning button.assignee span:last-child { position: absolute; clip-path: inset(50%); width: 1px; }
   }
   .column.column-drop-before {
     box-shadow: -4px 0 0 var(--accent), var(--shadow);
@@ -1150,17 +1288,10 @@
   .column.column-drop-after {
     box-shadow: 4px 0 0 var(--accent), var(--shadow);
   }
+  .bucket-row { display: flex; align-items: center; gap: .45rem; padding: .65rem .7rem .55rem .9rem; }
   .bucket-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .6rem;
-    padding: .7rem .75rem .45rem;
-    cursor: grab;
-    user-select: none;
-    /* Lane color stays on the small status marker, keeping the header quiet. */
-    background: transparent;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    display: flex; align-items: center; gap: .65rem; min-width: 0; flex: 1;
+    cursor: grab; user-select: none; padding: .2rem 0;
   }
   .bucket-header:active {
     cursor: grabbing;
@@ -1168,9 +1299,8 @@
   .bucket-title {
     display: flex;
     align-items: center;
-    flex: 1;
     min-width: 0;
-    gap: .45rem;
+    gap: .5rem;
     font-weight: 700;
     font-size: .92rem;
     color: var(--text);
@@ -1195,67 +1325,32 @@
     line-height: 1.2;
     cursor: text;
   }
-  .bucket-color {
-    width: .55rem;
-    height: .55rem;
-    border-radius: 999px;
-    background: var(--bucket-color, var(--accent));
-    flex: 0 0 auto;
-    box-shadow: none;
-  }
+  .bucket-color { display: inline-flex; color: var(--bucket-color, var(--text-muted)); }
   .column .count {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: .05rem .45rem;
-    color: var(--text-muted);
-    font-size: .75rem;
-    font-weight: 700;
+    background: color-mix(in srgb, var(--bucket-color, var(--text-muted)) 12%, transparent);
+    color: color-mix(in srgb, var(--bucket-color, var(--text-muted)) 75%, var(--text));
+    padding: .05rem .42rem; border-radius: 6px; font-weight: 650; font-size: .75rem;
   }
-  .bucket-inbox { --bucket-color: #616161; }
-  .bucket-planned { --bucket-color: #2564cf; }
-  .bucket-in_progress { --bucket-color: #038387; }
-  .bucket-waiting { --bucket-color: #ca5010; }
-  .bucket-needs_review { --bucket-color: #8764b8; }
-  .bucket-complete { --bucket-color: #107c10; }
-  .bucket-add {
-    padding: 0 .55rem .55rem;
+  .bucket-inbox { --bucket-color: var(--accent); }
+  .bucket-in_progress { --bucket-color: var(--violet); }
+  .bucket-waiting { --bucket-color: var(--warning); }
+  .bucket-complete { --bucket-color: var(--success); }
+  .add-card-button, .empty-lane {
+    display: inline-flex; align-items: center; justify-content: center; gap: .3rem;
+    padding: 0; min-height: 1.75rem; width: 1.75rem; color: var(--text-muted);
+    border: 0; box-shadow: none; background: transparent;
   }
-  .add-card-button {
-    width: 100%;
-    min-height: 2.15rem;
-    border-style: dashed;
-    background: transparent;
-    color: var(--text-muted);
-    font-weight: 600;
-    text-align: left;
-  }
-  .add-card-button:hover {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
-    background: var(--surface);
-  }
-  .cards {
-    padding: 0 .55rem .6rem;
-    overflow-y: auto;
-    flex: 1;
-    scrollbar-gutter: stable;
-  }
+  .add-card-button:hover, .empty-lane:hover { background: var(--surface); color: var(--accent); }
+  .empty-lane { width: 100%; min-height: 2.65rem; border: 1px dashed var(--border-strong); font-size: .82rem; }
+  .cards { padding: .1rem .55rem .5rem; overflow-y: auto; flex: 1; }
   .task-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
-    padding: .65rem .7rem .6rem;
-    margin-bottom: .55rem;
-    cursor: grab;
-    position: relative;
-    transition:
-      border-color .15s ease,
-      box-shadow .15s ease,
-      transform .15s ease;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: var(--shadow-xs);
+    padding: .9rem .9rem .7rem; margin-bottom: .65rem;
+    cursor: grab; position: relative;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
   }
-  .task-card:hover,
+  .task-card.scheduling, .task-card:hover,
   .task-card:focus-within {
     background: color-mix(in srgb, var(--surface) 88%, var(--accent-soft));
     border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
@@ -1281,51 +1376,43 @@
     text-align: left;
     font: inherit;
   }
-  .card-open:focus-visible {
+  .card-open:focus {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
   }
   .card-title {
-    display: block;
-    font-weight: 550;
-    line-height: 1.45;
-    margin-bottom: .45rem;
-    padding-right: 2.8rem;
-    overflow-wrap: anywhere;
+    display: block; font-size: .936rem; font-weight: 610; line-height: 1.4;
+    margin-bottom: .55rem; padding-right: 1.4rem; overflow-wrap: anywhere;
   }
-  .card-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .25rem;
-    margin: -.15rem 0 .45rem;
+  .attributes + .card-open .card-title { padding-right: 0; }
+  .attributes, .project-link, .priority, .set-date, .check-progress { display: flex; align-items: center; }
+  .attributes { gap: .5rem; margin: 0 1.5rem .55rem 0; }
+  .project-link, .set-date, button.assignee, .done-action {
+    padding: 0; min-height: 0; border: 0; box-shadow: none; background: none; font-size: .76rem;
   }
+  .project-link, .priority { font-weight: 600; font-size: .73rem; gap: .25rem; }
+  .project-link {
+    min-width: 0; background: var(--accent-soft); color: var(--accent);
+    padding: .08rem .35rem; border-radius: .35rem;
+  }
+  .project-link span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  .project-link :global(svg) { flex: none; }
+  .project-link:hover, button.assignee:hover, .set-date:hover { text-decoration: underline; }
+  .priority { color: var(--danger); }
+  .priority.critical { background: var(--overdue-bg); color: var(--overdue-fg); padding: .06rem .35rem; border-radius: .35rem; }
+  .card-tags { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .5rem; }
   .card-tag {
-    padding: 0 .4rem;
-    border-radius: 999px;
-    background: var(--surface-2);
-    color: var(--text-muted);
-    font-size: .7rem;
-    line-height: 1.35rem;
-    max-width: 9rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: .05rem .38rem; border-radius: 5px; background: var(--surface-2);
+    color: var(--text-muted); font-size: .73rem; max-width: 9rem;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .card-tag.more { background: transparent; border: 1px dashed var(--border-strong); }
-
-  :global(:root[data-density="compact"]) .task-card { padding: .45rem .55rem .4rem; margin-bottom: .35rem; }
-  :global(:root[data-density="compact"]) .card-context { margin-bottom: .25rem; }
-  :global(:root[data-density="compact"]) .card-tags { margin-bottom: .25rem; }
-  :global(:root[data-density="compact"]) .board-toolbar { padding: .45rem; margin-bottom: .55rem; }
-  .card-context {
-    display: block;
-    color: var(--text-muted);
-    font-size: .78rem;
-    margin-bottom: .45rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  :global(:root[data-density="compact"]) .task-card, .task-card.compact {
+    padding: .52rem .65rem .42rem; margin-bottom: .4rem;
   }
+  .compact .card-title { font-size: .85rem; margin-bottom: .25rem; }
+  .compact .attributes { margin-bottom: .25rem; }
+  .compact .card-footer { padding-top: 0; margin-top: 0; border: 0; }
   .card-preview {
     margin: 0 0 .5rem;
     color: var(--text-muted);
@@ -1384,12 +1471,18 @@
     font-size: .72rem;
     font-weight: 600;
   }
+  .check-progress { gap: .6rem; font-size: .73rem; color: var(--text-muted); margin: .3rem 0 .55rem; }
+  .check-progress progress { height: 5px; border: 0; min-width: 0; flex: 1; border-radius: 5px; overflow: hidden; appearance: none; }
+  .check-progress progress::-webkit-progress-bar { background: var(--surface-2); }
+  .check-progress progress::-webkit-progress-value { background: var(--success); border-radius: 5px; }
   .card-footer {
-    display: flex;
-    align-items: center;
-    gap: .4rem;
-    min-height: 1.45rem;
+    display: flex; align-items: center; flex-wrap: wrap; gap: .35rem;
+    margin-top: .25rem; padding-top: .6rem; border-top: 1px solid var(--border);
   }
+  .set-date { gap: .32rem; color: var(--text-muted); min-height: 1.42rem; font-weight: 550; }
+  .set-date.due_today, .set-date.due_soon { color: var(--warning); }
+  .set-date.overdue { color: var(--danger); }
+  button.assignee { margin-left: auto; }
   .assignee {
     display: inline-flex;
     align-items: center;
@@ -1417,34 +1510,16 @@
     font-weight: 800;
     flex: 0 0 auto;
   }
-  .card-actions {
-    display: none;
-    position: absolute;
-    top: .45rem;
-    right: .45rem;
-    gap: .2rem;
-    padding: .15rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    box-shadow: 0 2px 8px rgba(16, 24, 40, .12);
+  .done-action {
+    display: grid; place-items: center; position: absolute; top: .85rem; right: .78rem;
+    width: 1.1rem; height: 1.1rem; color: transparent; border: 1.5px solid var(--border-strong); border-radius: 100%;
   }
-  .task-card:hover .card-actions,
-  .task-card:focus-within .card-actions,
-  .task-card:focus .card-actions { display: flex; }
-  .card-actions button {
-    min-width: 1.55rem;
-    min-height: 1.55rem;
-    padding: 0 .38rem;
-    border: none;
-    border-radius: 999px;
-    font-size: .72rem;
-    font-weight: 700;
-    background: transparent;
+  .done-action::after { content: ""; position: absolute; inset: -.3rem; }
+  .task-card:hover .done-action, .task-card:focus-within .done-action { color: var(--text-muted); }
+  .task-card .done-action:hover, .task-card .done-action:focus-visible {
+    color: var(--success-fg); border-color: var(--success); background: var(--success-bg);
   }
-  .card-actions button:hover {
-    background: var(--surface-2);
-  }
+  .compact .done-action, :global(:root[data-density="compact"]) .done-action { top: .55rem; right: .55rem; }
   .placeholder {
     height: 3rem;
     border: 2px dashed color-mix(in srgb, var(--accent) 70%, var(--border));
@@ -1453,32 +1528,25 @@
     background: var(--accent-soft);
   }
   @media (max-width: 1200px) {
-    .board-toolbar {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .search-field {
-      grid-column: 1 / -1;
-    }
+    .density-toggle span { display: none; }
+    .board-page { padding-inline: 1rem; }
+    .board-stats { gap: .05rem; }
+    .board-stats button { padding-inline: .45rem; }
+    .filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 940px) {
+    .board-page :global(.workspace-header) { display: flex; flex-wrap: wrap; justify-content: space-between; }
+    .board-body.planning { grid-template-columns: minmax(0, 1fr) 16.5rem; gap: .6rem; }
   }
   @media (max-width: 760px) {
-    /* Narrow windows use the compact nav and a wrapping top bar, so a fixed
-       viewport height would misfit; let the page take natural height. */
-    .board-page {
-      padding-inline: .75rem;
-      height: auto;
-    }
-    .board-page :global(.workspace-actions) { justify-content: flex-end; }
-    .board-toolbar {
-      grid-template-columns: 1fr;
-    }
-    .columns {
-      min-height: 0;
-      flex: none;
-    }
-    .column {
-      min-width: min(86vw, 18rem);
-      width: min(86vw, 18rem);
-      max-height: calc(100vh - 19.5rem);
-    }
+    .board-page { padding: .95rem .75rem; height: auto; }
+    .board-page :global(.workspace-heading) { gap: .45rem; }
+    .board-page :global(.view-toggle button) { padding-inline: .38rem; }
+    .board-stats { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; }
+    .board-stats button { font-size: .76rem; }
+    .board-body, .board-body.planning { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+    .board-body :global(.planner) { grid-row: 1; max-height: 25rem; }
+    .column { flex: 0 0 min(81vw, 18rem); max-height: max(18rem, calc(100vh - 19.5rem)); }
+    .tools, .search-field, .search-field input { flex: 1; }
   }
 </style>

@@ -2,6 +2,7 @@
   import { app } from "../stores/app.svelte";
   import { ui } from "../stores/ui.svelte";
   import { router } from "./router.svelte";
+  import { NAV } from "./navigation";
   import RichTextMigrationDialog from "../components/common/RichTextMigrationDialog.svelte";
   import Toasts from "../components/common/Toasts.svelte";
   import TaskDetail from "../components/forms/TaskDetail.svelte";
@@ -31,7 +32,7 @@
   import ArchivePage from "../pages/ArchivePage.svelte";
   import SettingsPage from "../pages/SettingsPage.svelte";
   import CommandPalette from "../components/common/CommandPalette.svelte";
-  import { daysSinceTimestamp, formatTimestamp } from "../utils/dates";
+  import { daysSinceTimestamp, formatDate, formatLongDate, formatTimestamp } from "../utils/dates";
   import { backupFilename, downloadJson } from "../utils/download";
   import { performanceInputPrefillFromTask } from "../domain/rules/performanceImport";
   import { navBadges, type NavBadge } from "../domain/rules/navBadges";
@@ -62,26 +63,6 @@
     return () => mq.removeEventListener("change", apply);
   });
 
-  const NAV: { page: string; label: string; icon: string; section?: string }[] = [
-    { page: "board", label: "Tasks", icon: "board", section: "Work" },
-    { page: "calendar", label: "Calendar", icon: "calendar" },
-    { page: "today", label: "Today", icon: "today" },
-    { page: "projects", label: "Projects", icon: "projects" },
-    { page: "meetings", label: "Meetings", icon: "meetings" },
-    { page: "notes", label: "Notes", icon: "notes" },
-    { page: "employees", label: "Employees", icon: "employees", section: "People" },
-    { page: "performance", label: "Performance", icon: "performance" },
-    { page: "training", label: "Training", icon: "training" },
-    { page: "leave", label: "Leave", icon: "leave" },
-    { page: "telework", label: "Telework", icon: "telework" },
-    { page: "travel", label: "Travel", icon: "travel" },
-    { page: "awards", label: "Awards", icon: "awards" },
-    { page: "reports", label: "Reports", icon: "reports", section: "System" },
-    { page: "activity", label: "Activity", icon: "activity" },
-    { page: "archive", label: "Archive", icon: "archive" },
-    { page: "settings", label: "Settings", icon: "settings" }
-  ];
-
   // Count badges beside the destinations that have something waiting, so it
   // shows from whichever page is open. The number always comes with words
   // (tooltip and screen-reader description), never color alone.
@@ -111,6 +92,7 @@
   const PRIMARY_NAV = new Set(["board", "calendar", "today", "employees"]);
   let primaryNavItems = $derived(NAV.filter((i) => PRIMARY_NAV.has(i.page)));
   let moreNavItems = $derived(NAV.filter((i) => !PRIMARY_NAV.has(i.page)));
+  let collapsed = $state(false);
   let isNarrow = $state(false);
   let moreOpen = $state(false);
   let moreWrap: HTMLDivElement | undefined = $state();
@@ -141,10 +123,13 @@
     const page = router.current.page;
     if (lastFocusedPage !== undefined && lastFocusedPage !== page) {
       requestAnimationFrame(() => {
+        // A deep link may already have focused a specific card or opened a dialog.
+        if (document.activeElement?.closest("main [data-card-id], [role=dialog]")) return;
         const heading = document.querySelector<HTMLElement>("main h1");
         if (heading) {
+          window.scrollTo(0, 0);
           heading.setAttribute("tabindex", "-1");
-          heading.focus();
+          heading.focus({ preventScroll: true });
         }
       });
     }
@@ -208,6 +193,11 @@
   }
 
   function globalKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && moreOpen) {
+      moreOpen = false;
+      moreWrap?.querySelector("button")?.focus();
+      return;
+    }
     // Ctrl+K works everywhere, including while typing, independent of the
     // single-key shortcut setting (it is modifier-based).
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
@@ -342,71 +332,73 @@
 {:else if !app.initialized}
   <div class="page"><p class="muted">Initializing data…</p></div>
 {:else}
-  <div class="shell" class:desktop-shell={desktopHost}>
+  <div class="shell" class:desktop-shell={desktopHost} class:collapsed={collapsed && !isNarrow}>
     <header class="topbar" class:desktop-titlebar={desktopHost}>
       <!-- The maximize button remains the keyboard-accessible alternative to this native title-bar gesture. -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="titlebar-brand-region" ondblclick={handleTitlebarDoubleClick}>
-        <span class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <span class="brand-sweep"></span>
-            <svg class="brand-icon" viewBox="0 0 24 24" focusable="false">
-              <path d="M4.8 18.7A10 10 0 1 1 19.2 18.7" />
-              <path d="M8.1 15.5A5.6 5.6 0 1 1 15.9 15.5" />
-              <path d="M12 12l6.2-6.2" />
-              <circle class="radar-fill" cx="12" cy="12" r="1.7" />
-              <circle class="radar-fill" cx="18.2" cy="5.8" r="1.35" />
-            </svg>
-          </span>
+        <span class="brand" title={app.settings.applicationName}>
+          <svg class="brand-icon" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M32.5 13A15.4 15.4 0 1 1 23 3.5" />
+            <path d="M27 15a9.5 9.5 0 1 1-6-6" opacity=".7" />
+            <path d="M18 18 30 6A17 17 0 0 1 35 18Z" fill="currentColor" opacity=".24" stroke="none" />
+            <path d="M18 18 30 6" stroke-width="2.7" />
+            <circle cx="18" cy="18" r="3" fill="currentColor" stroke="none" />
+            <circle cx="8" cy="9" r="2.3" fill="var(--success)" stroke="none" />
+          </svg>
           <span class="brand-wordmark">{app.settings.applicationName}</span>
         </span>
-        <span class="spacer"></span>
+        {#if !isNarrow}
+          <button type="button" class="icon-btn sidebar-toggle" aria-expanded={!collapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onclick={() => (collapsed = !collapsed)}><Icon name="sidebar" size={18} /></button>
+          <button type="button" class="current-date" title={formatLongDate(app.today)} onclick={() => router.go("today")}>
+            {formatLongDate(app.today).slice(0, 3)}, {formatDate(app.today)}
+          </button>
+        {/if}
       </div>
-      <!-- The resting "saved" state is silent; the chip only appears while a write is in
-           flight or after one fails, so a failed save is never hidden. -->
-      {#if app.saveStatus !== "saved"}
-        <span
-          class="chip save-status"
-          data-status={app.saveStatus}
-          title="Changes are saved to this browser's local storage. That is not an external backup."
-        >
-          <span class="dot" aria-hidden="true"></span>
-          {#if app.saveStatus === "saving"}Saving…{:else}Save failed{/if}
-        </span>
-      {/if}
-      <!-- The backup control lives in the sidebar footer; the narrow layout has no sidebar,
-           so it stays in the topbar there. -->
-      {#if isNarrow}
-        <button
-          type="button"
-          class="chip backup-chip"
-          class:stale={backupStale}
-          title={`${backupAgeText} · ${app.meta.changesSinceBackup} change(s) since. Click to export a JSON backup.`}
-          onclick={() => void exportBackup()}
-          disabled={app.saveStatus === "saving"}
-        >
-          <span class="dot" aria-hidden="true"></span>
-          {backupChipText}
-        </button>
-      {/if}
-      {#if app.storageKind === "memory"}
-        <span class="badge overdue" title="IndexedDB is unavailable. Data will be lost when this tab closes unless you export a backup.">
-          Memory-only storage
-        </span>
-      {/if}
-      <!-- Looks like a search field but is a button: it opens the palette, whose input takes
-           focus. One real input avoids handing focus over mid-keystroke. -->
       <button type="button" class="search-trigger" onclick={() => (ui.searchOpen = true)} title="Search everything (Ctrl+K)" aria-label="Search">
-        <Icon name="search" size={15} />
-        <span class="search-trigger-text">Find anything…</span>
+        <Icon name="search" size={17} />
+        <span class="search-trigger-text">Search {app.settings.applicationName}…</span>
         <kbd>Ctrl K</kbd>
       </button>
-      <button type="button" class="icon-btn" onclick={() => (ui.quickNoteOpen = true)} title="Jot a quick note (J)" aria-label="Quick note">
-        <Icon name="notes" size={17} />
-      </button>
-      <button type="button" class="icon-btn" onclick={toggleTheme} title="Toggle light/dark theme" aria-label="Toggle theme">
-        <Icon name={isDark ? "sun" : "moon"} size={17} />
-      </button>
+      <div class="utility">
+        {#if app.saveStatus !== "saved" || app.storageKind !== "memory"}
+          <span class="save-status" data-status={app.saveStatus} title="Local save status. Export a backup to keep a separate copy.">
+            <Icon name={app.saveStatus === "saved" ? "done" : app.saveStatus === "saving" ? "review" : "alert"} size={16} />
+            {#if app.saveStatus === "saving"}Saving…{:else if app.saveStatus === "error"}Save failed{:else}Saved locally{/if}
+          </span>
+        {/if}
+        <!-- The backup control lives in the sidebar footer; the narrow layout has no sidebar,
+             so it stays in the topbar there. -->
+        {#if isNarrow}
+          <button
+            type="button"
+            class="chip backup-chip"
+            class:stale={backupStale}
+            title={`${backupAgeText} · ${app.meta.changesSinceBackup} change(s) since. Click to export a JSON backup.`}
+            onclick={() => void exportBackup()}
+            disabled={app.saveStatus === "saving"}
+          >
+            <Icon name="download" size={14} />
+            {backupChipText}
+          </button>
+        {/if}
+        {#if app.storageKind === "memory"}
+          <span class="badge overdue" title="IndexedDB is unavailable. Data will be lost when this tab closes unless you export a backup.">
+            Memory-only storage
+          </span>
+        {/if}
+        <button type="button" class="icon-btn" onclick={() => (ui.quickAddOpen = true)} title="Quick add task (Q)" aria-label="Quick add task">
+          <Icon name="plus" size={20} />
+        </button>
+        <button type="button" class="icon-btn" onclick={() => (ui.quickNoteOpen = true)} title="Jot a quick note (J)" aria-label="Quick note">
+          <Icon name="notes" size={17} />
+        </button>
+        <button type="button" class="icon-btn" onclick={toggleTheme} title="Toggle light/dark theme" aria-label="Toggle theme">
+          <Icon name={isDark ? "sun" : "moon"} size={17} />
+        </button>
+      </div>
       {#if desktopHost}<WindowControls />{/if}
     </header>
     <div class="body">
@@ -467,6 +459,7 @@
         </nav>
       {:else}
         <nav class="sidenav" aria-label="Main navigation">
+          <div class="destinations">
           {#each NAV as item (item.page)}
             {@const badge = badgeFor(item.page)}
             {#if item.section}<div class="section">{item.section}</div>{/if}
@@ -475,14 +468,16 @@
               class:active={router.current.page === item.page}
               aria-current={router.current.page === item.page ? "page" : undefined}
               aria-describedby={badge ? `nav-badge-${item.page}` : undefined}
-              title={badge?.description}
+              title={badge ? item.label + " · " + badge.description : item.label}
+              aria-label={item.label}
             >
               <span class="nav-icon"><Icon name={item.icon} size={17} /></span>
-              <span>{item.label}</span>
+              <span class="nav-label">{item.label}</span>
               {@render navCount(badge)}
             </a>
             {#if badge}<span class="sr-only" id={`nav-badge-${item.page}`}>{badge.description}</span>{/if}
           {/each}
+          </div>
           <div class="sidenav-footer">
             <button
               type="button"
@@ -492,8 +487,9 @@
               onclick={() => void exportBackup()}
               disabled={app.saveStatus === "saving"}
             >
-              <span class="dot" aria-hidden="true"></span>
-              {backupChipText}
+              <Icon name="download" size={18} />
+              <span class="backup-text" aria-hidden="true">Export backup<small>{backupChipText}</small></span>
+              <span class="sr-only">Export backup · {backupChipText}</span>
             </button>
           </div>
         </nav>
@@ -619,6 +615,7 @@
   .shell {
     display: flex;
     flex-direction: column;
+    --rail: 13.5rem;
     min-height: 100vh;
     background: var(--bg);
   }
@@ -630,7 +627,9 @@
     user-select: none;
   }
   .desktop-titlebar button { --wails-draggable: no-drag; }
-  .titlebar-brand-region { display: contents; }
+  .collapsed { --rail: 4.4rem; }
+  .titlebar-brand-region, .utility { display: flex; align-items: center; flex: 1; min-width: 0; gap: .4rem; }
+  .utility { justify-content: flex-end; }
   .desktop-titlebar .titlebar-brand-region {
     --wails-draggable: drag;
     display: flex;
@@ -662,57 +661,17 @@
     box-shadow: none;
   }
   .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: .6rem;
-    font-weight: 750;
-    font-size: 1.02rem;
-    letter-spacing: 0;
-    min-width: 0;
-    margin-right: .4rem;
+    display: flex; align-items: center; gap: .7rem; width: var(--rail); flex: none;
+    padding: 0 .9rem 0 1.24rem; margin-left: -1.1rem;
   }
-  .brand-wordmark { letter-spacing: .12em; font-size: .88rem; }
-  .brand-mark {
-    display: inline-grid;
-    place-items: center;
-    width: 1.9rem;
-    height: 1.9rem;
-    border-radius: 9px;
-    background: var(--accent);
-    color: #fff;
-    flex: 0 0 auto;
-    box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 40%, transparent);
-    position: relative;
-    overflow: hidden;
+  .brand-wordmark { font-size: 1.08rem; font-weight: 730; letter-spacing: .115em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-icon { width: 2rem; height: 2rem; flex: none; color: var(--accent); }
+  .sidebar-toggle { margin-left: .6rem; }
+  .current-date {
+    color: var(--text-muted); background: none; border: 0; padding: 0 .35rem;
+    box-shadow: none; font-size: .82rem; white-space: nowrap;
   }
-  /* Static radar highlight keeps the brand quiet during extended use. */
-  .brand-sweep {
-    position: absolute;
-    inset: -30%;
-    border-radius: 50%;
-    background: conic-gradient(from 0deg,
-      transparent 0 72%,
-      rgba(255, 255, 255, .05) 80%,
-      rgba(255, 255, 255, .5) 97%,
-      transparent 100%);
-    opacity: .25;
-  }
-  .brand-icon {
-    width: 1.28rem;
-    height: 1.28rem;
-    overflow: visible;
-    position: relative;
-  }
-  .brand-icon path {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .brand-icon .radar-fill {
-    fill: currentColor;
-  }
+  .current-date:hover { color: var(--text); }
   .spacer { flex: 1; }
 
   .chip {
@@ -729,16 +688,12 @@
     font-weight: 600;
     white-space: nowrap;
   }
-  .chip .dot {
-    width: .5rem;
-    height: .5rem;
-    border-radius: 999px;
-    background: var(--success);
-    flex: 0 0 auto;
+  .save-status {
+    display: flex; align-items: center; gap: .4rem; font-size: .78rem; white-space: nowrap; color: var(--text-muted);
+    margin-right: .25rem; padding-right: 1rem; border-right: 1px solid var(--border-strong);
   }
-  .save-status[data-status="saving"] .dot { background: var(--warning); }
-  .save-status[data-status="error"] { color: var(--danger); border-color: var(--danger); }
-  .save-status[data-status="error"] .dot { background: var(--danger); }
+  .save-status[data-status="saved"] :global(svg) { color: var(--success); }
+  .save-status[data-status="error"] { color: var(--danger); }
 
   .backup-chip {
     cursor: pointer;
@@ -750,7 +705,6 @@
     color: var(--warning);
     border-color: color-mix(in srgb, var(--warning) 60%, var(--border));
   }
-  .backup-chip.stale .dot { background: var(--warning); }
 
   .icon-btn {
     display: inline-grid;
@@ -767,12 +721,12 @@
     display: inline-flex;
     align-items: center;
     gap: .45rem;
-    min-width: 17rem;
-    min-height: 1.95rem;
+    width: clamp(16rem, 28vw, 29rem);
+    min-height: 2.15rem;
     padding: .2rem .45rem .2rem .6rem;
     border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--bg);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
     box-shadow: none;
     color: var(--text-muted);
     font-size: .8rem;
@@ -783,7 +737,7 @@
     color: var(--text);
     border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
   }
-  .search-trigger-text { flex: 1; white-space: nowrap; }
+  .search-trigger-text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .search-trigger kbd {
     flex: 0 0 auto;
     padding: .08rem .35rem;
@@ -796,6 +750,11 @@
     white-space: nowrap;
   }
 
+  @media (max-width: 1260px) { .desktop-shell .current-date, .desktop-shell .save-status[data-status="saved"] { display: none; } }
+  @media (max-width: 1060px) {
+    .current-date, .save-status[data-status="saved"] { display: none; }
+    .search-trigger { width: 14rem; }
+  }
   /* Narrow topbars fall back to the icon-only affordance. */
   @media (max-width: 900px) {
     .search-trigger { min-width: 0; padding: .2rem; justify-content: center; width: 2.1rem; height: 2.1rem; }
@@ -810,37 +769,34 @@
   .body { display: flex; flex: 1; min-height: 0; }
 
   .sidenav {
-    width: 12.75rem;
+    width: var(--rail);
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    padding: 1.2rem .7rem 1rem;
+    padding: 0;
     border-right: 1px solid var(--border);
     background: color-mix(in srgb, var(--surface) 55%, var(--bg));
     position: sticky;
     top: var(--topbar-h);
     align-self: flex-start;
     height: calc(100vh - var(--topbar-h));
-    overflow-y: auto;
+    overflow: hidden;
   }
+  .destinations { overflow-y: auto; flex: 1; padding: 1.35rem .8rem .7rem; }
   .sidenav a {
     display: flex;
     align-items: center;
-    gap: .6rem;
-    min-height: 2.15rem;
-    padding: .3rem .7rem;
-    border-radius: 6px;
-    color: var(--text-muted);
-    text-decoration: none;
-    margin-bottom: 2px;
-    font-weight: 600;
+    position: relative;
+    gap: .73rem; min-height: 2.15rem; padding: .35rem .75rem; border-radius: 8px;
+    color: color-mix(in srgb, var(--text-muted) 80%, var(--text)); text-decoration: none;
+    margin-bottom: .12rem; font-weight: 500;
     transition: background-color .12s ease, color .12s ease;
   }
   .sidenav a:hover { background: color-mix(in srgb, var(--surface-2) 80%, transparent); color: var(--text); text-decoration: none; }
   .sidenav a.active {
     background: var(--accent-soft);
     color: var(--accent);
-    box-shadow: inset 3px 0 0 var(--accent);
+    font-weight: 650;
   }
   .nav-icon {
     display: inline-grid;
@@ -877,18 +833,32 @@
     text-transform: uppercase;
     letter-spacing: .1em;
     color: var(--text-muted);
-    margin: 1.05rem .7rem .3rem;
+    margin: 1.25rem .75rem .45rem;
     font-weight: 750;
     opacity: .8;
   }
   .sidenav .section:first-child { margin-top: 0; }
-  .sidenav-footer {
-    margin-top: auto;
-    padding: 1rem .7rem 0;
-    font-size: .72rem;
+  .sidenav-footer { padding: .7rem .85rem; border-top: 1px solid var(--border); }
+  .sidenav-footer .backup-chip {
+    width: 100%; justify-content: flex-start; gap: .7rem; background: transparent;
+    border: 0; border-radius: 8px; padding: .28rem .75rem; box-shadow: none;
+    color: var(--text); text-align: left; font-size: .83rem;
   }
-  .sidenav-footer .backup-chip { width: 100%; justify-content: flex-start; }
-
+  .backup-text small { display: block; color: var(--text-muted); font-size: .73rem; font-weight: 450; }
+  .stale .backup-text small, .backup-chip.stale :global(svg) { color: var(--warning); }
+  .sidenav-footer .backup-chip:hover { background: var(--surface-2); }
+  .collapsed .nav-label, .collapsed .brand-wordmark, .collapsed .backup-text { display: none; }
+  .collapsed .sidenav .section { font-size: 0; border-top: 1px solid var(--border); margin: .5rem; }
+  .collapsed .sidenav .section:first-child { display: none; }
+  .collapsed .destinations { padding: 1rem .55rem; }
+  .collapsed .sidenav a, .collapsed .sidenav-footer .backup-chip { justify-content: center; min-height: 2.4rem; padding: 0; }
+  .collapsed .nav-count { position: absolute; top: 0; right: -.1rem; font-size: .6rem; padding: 0 .18rem; min-width: 1rem; }
+  @media (max-height: 855px) {
+    .sidenav a { min-height: 1.95rem; padding-block: .28rem; margin-bottom: 0; }
+    .sidenav .section { margin-block: .8rem .25rem; }
+    .destinations { padding-top: .85rem; }
+    .sidenav-footer { padding-block: .45rem; }
+  }
   main { flex: 1; min-width: 0; overflow-x: auto; }
   /* Headings receive programmatic focus on route changes; a focus ring there
      is noise (the location change itself is the signal). */
@@ -979,11 +949,18 @@
   }
 
   @media (max-width: 900px) {
-    .sidenav { width: 10.5rem; }
+    .shell:not(.collapsed) { --rail: 11rem; }
+    .destinations { padding-inline: .45rem; }
+    .sidenav a { gap: .45rem; padding-inline: .5rem; }
+    .titlebar-brand-region { flex: auto; }
+    .utility { flex: none; gap: .1rem; flex-wrap: wrap; max-width: 100%; }
   }
   @media (max-width: 700px) {
-    .topbar { flex-wrap: wrap; }
-    .brand { flex: 1 1 100%; }
+    .topbar { flex-wrap: wrap; gap: .25rem; padding-inline: .6rem; }
+    .brand { width: auto; max-width: 100%; padding: 0; margin: 0; gap: .4rem; }
+    .brand-wordmark { font-size: .9rem; }
+    .brand-icon { width: 1.6rem; height: 1.6rem; }
+    .backup-chip { font-size: .7rem; padding-inline: .5rem; }
     .body { flex-direction: column; }
     .recovery-banner {
       align-items: flex-start;
@@ -992,7 +969,8 @@
     }
   }
   @media (max-width: 480px) {
-    .compactnav .nav-icon { display: none; }
+    .compactnav .nav-icon, .brand-wordmark { display: none; }
+    .compactnav { gap: .05rem; padding-inline: .25rem; }
     .compactnav a, .compactnav .more-button { padding-inline: .45rem; font-size: .8rem; }
   }
 </style>

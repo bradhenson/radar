@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Plan the week from the task board
+
+- **Tasks** now has a **Plan week** panel. Drag a card onto a day, or activate its date and choose a day with the keyboard. The planner shows the assignee's leave, travel and situational telework alongside team commitments. Changing a deadline keeps the card in its lane. Undo is available on the board and calendar.
+- Open a card's project or assignee directly. The board remembers horizontal and lane scroll positions when you return from the editor. **Filters** reveals the employee, competency, project and priority controls. New Task carries those selections into the editor for active employees and projects.
+- **Today** shares the planner, links attention items to the matching card or record, and offers a full 14-day agenda. Severity and reason filters survive a trip into an editor.
+- **Projects** adds a searchable portfolio with open counts, next deadlines, progress, leads and related meetings. List view is still available. Open a filtered board from a project, the employee directory or a profile.
+- The refreshed light and dark themes include collapsible navigation, separate local save and backup indicators, and quick actions in **Ctrl+K**. Existing appearance choices, data and backup formats are preserved.
+
 ### Leave groups, award stages, nominations from inputs, meeting action items, project progress, and trip purpose
 
 - **Leave list grouped.** Leave is grouped the way Travel is: Awaiting approval, Out now, Upcoming, then Past and Cancelled when past leave is shown. Status moved next to the name, with Approve under a requested status, so it stays in view in a narrow window. The Leave calendar shows how many people are out on each day ("2 out"), counting each person once.

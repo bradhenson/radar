@@ -1,6 +1,7 @@
 <script lang="ts">
   // Employee directory (plan 12.3).
   import { app } from "../stores/app.svelte";
+  import { ui } from "../stores/ui.svelte";
   import { router } from "../app/router.svelte";
   import EmployeeForm from "../components/forms/EmployeeForm.svelte";
   import Dialog from "../components/common/Dialog.svelte";
@@ -307,6 +308,7 @@
           <th aria-sort={ariaSort("name")}>{@render sortHeader("name", "Name")}</th>
           <th aria-sort={ariaSort("competency")}>{@render sortHeader("competency", "Competency")}</th>
           <th>IPT</th>
+          <th>Tasks</th>
           <th aria-sort={ariaSort("training")}>{@render sortHeader("training", "Training")}</th>
           <th>Leave</th>
           <th>Travel</th>
@@ -337,6 +339,12 @@
             </td>
             <td>{@render textOrDash(app.competencyCode(r.e.competencyId))}</td>
             <td>{@render textOrDash(r.e.team)}</td>
+            <td>
+              <button type="button" class="link employee-board" aria-label={"Open board for " + r.e.displayName + ", " + r.openCount + " open tasks"}
+                title="View tasks on board" onclick={(ev) => { ev.stopPropagation(); ui.showOnBoard({ employee: r.e.id }); }}>
+                <Icon name="board" size={15} /> {r.openCount} open
+              </button>
+            </td>
             <td>
               {#if r.trainingDueCount}
                 <span class="badge warning">{r.trainingDueCount} due</span>
@@ -439,6 +447,7 @@
 {/if}
 
 <style>
+  .employee-board { display: inline-flex; align-items: center; white-space: nowrap; gap: .35rem; font-size: .8rem; }
   .where-today {
     display: inline-flex;
     flex-wrap: wrap;

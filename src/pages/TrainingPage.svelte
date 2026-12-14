@@ -301,6 +301,11 @@
   $effect(() => {
     const target = router.current.param;
     if (router.current.page !== "training" || !target) return;
+    if (activeReqs.some(req => req.id === target)) {
+      selectedReqId = target;
+      router.go("training");
+      return;
+    }
     const [employeeId, requirementId] = target.split("~");
     const req = activeReqs.find((item) => item.id === requirementId);
     if (!employeeId || !req) return;

@@ -1,5 +1,5 @@
 // Exercise the redesigned daily workspace through the actual offline artifact.
-// Optional RADAR_SCREENSHOTS directory captures the four pages in both themes.
+// Optional RADAR_SCREENSHOTS directory captures the main workflows in both themes.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -34,6 +34,20 @@ try {
   }
 
   await go("Tasks", "Tasks");
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Search" });
+  await palette.getByRole("option", { name: /Quick add task/ }).waitFor();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog", { name: "Quick add task" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await palette.getByRole("combobox").fill("reports");
+  await palette.getByRole("option", { name: /Reports.*Go to page/ }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".bucket-inbox .card-open").last().click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await settled();
+  assert.ok(await page.locator(".bucket-inbox .cards").evaluate(el => el.scrollTop > 0), "Preserve lane position on return");
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.locator(".column:last-child .card-open").first().click();
   await page.getByRole("heading", { name: "Task", exact: true }).waitFor();
@@ -60,6 +74,70 @@ try {
   await page.getByRole("button", { name: "Clear filters", exact: true }).click();
   await page.getByRole("group", { name: "Task view" }).getByRole("button", { name: "Board", exact: true }).click();
   await page.getByRole("button", { name: "✓ Compact cards", exact: true }).click();
+
+  // Plan one card without changing its lane. Use the rendered calendar dates
+  // so the check also works at month and year boundaries.
+  if (await page.locator(".toast .close").count()) await page.locator(".toast .close").first().click();
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.getByRole("link", { name: "Tasks", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  const planner = page.getByRole("complementary", { name: "Week planner" });
+  const card = page.locator(".bucket-inbox .task-card").first();
+  const cardName = await card.locator(".card-title").textContent();
+  const date = card.locator(".set-date");
+  const initial = await date.getAttribute("title");
+  await date.press("Enter");
+  await planner.waitFor();
+  const days = planner.locator(".day");
+  assert.equal(await days.count(), 7);
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Undo", exact: true }).last().waitFor();
+  assert.equal((await date.innerText()).trim(), "Today");
+  await page.getByRole("button", { name: "Undo", exact: true }).last().click();
+  await page.waitForFunction((before) => document.querySelector(".bucket-inbox .set-date")?.title === before, initial);
+  await card.dragTo(days.first());
+  await page.getByRole("button", { name: "Undo", exact: true }).last().waitFor();
+  assert.equal((await date.innerText()).trim(), "Today");
+  assert.equal(await card.locator(".card-title").textContent(), cardName);
+  await planner.getByRole("button", { name: "Next seven days" }).click();
+  await planner.getByRole("button", { name: "Today", exact: true }).click();
+  await planner.getByRole("button", { name: "Open month calendar" }).click();
+  await page.locator(".day.today .task-chip").filter({ hasText: cardName }).waitFor();
+  await go("Today");
+  await page.getByRole("button", { name: "Next 14 days" }).click();
+  await page.locator(".agenda-row").filter({ hasText: cardName }).waitFor();
+  await page.getByRole("button", { name: "Attention", exact: true }).click();
+  await page.getByRole("button", { name: "Show on board · " + cardName }).click();
+  await settled();
+  assert.equal(await page.locator(".card-open:focus .card-title").textContent(), cardName);
+  await planner.getByRole("button", { name: "Close planner" }).click();
+  await go("Projects");
+  const project = page.locator(".portfolio article").first();
+  const projectId = (await project.getAttribute("id")).slice("project-".length);
+  await project.getByRole("button", { name: "Open board" }).click();
+  await page.locator(".project-link").first().waitFor();
+  await page.getByRole("button", { name: "New Task", exact: true }).click();
+  assert.equal(await page.locator("#td-proj").inputValue(), projectId);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.locator(".project-link").first().click();
+  await page.locator(".portfolio article.expanded .detail-link").first().waitFor();
+  await go("Employees");
+  await page.locator(".employee-board").filter({ hasText: "1 open" }).first().click();
+  await page.locator(".task-card .assignee").first().waitFor();
+  const who = (await page.locator(".task-card .assignee span:last-child").first().innerText()).trim();
+  await page.getByRole("button", { name: "New Task", exact: true }).click();
+  assert.equal(await page.locator("#td-emp option:checked").innerText(), who);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await page.reload();
+  await page.getByRole("heading", { name: "Tasks", exact: true }).waitFor();
+  assert.equal((await date.innerText()).trim(), "Today");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator(".sidenav .backup-chip").click()
+  ]);
+  assert.match(download.suggestedFilename(), /^RADAR_Backup_.*\.json$/);
+  assert.equal(await download.failure(), null);
 
   for (const [name, heading, action] of [
     ["Telework", "Telework", "+ Add Request"],
@@ -92,6 +170,7 @@ try {
   // A desktop and a narrow layout must contain overflow in the board/tables.
   for (const width of [1280, 700, 390]) {
     await page.setViewportSize({ width, height: 900 });
+    await page.locator(width <= 700 ? ".compactnav" : ".sidenav").waitFor();
     for (const [name, title] of [["Tasks", "Tasks"], ["Telework", "Telework"], ["Travel", "Travel"], ["Leave", "Leave and Availability"]]) {
       await go(name, title);
       await settled();
@@ -102,20 +181,29 @@ try {
   if (process.env.RADAR_SCREENSHOTS) {
     mkdirSync(process.env.RADAR_SCREENSHOTS, { recursive: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.locator(".sidenav").waitFor();
     for (const theme of ["dark", "light"]) {
       await go("Settings");
       await page.locator("#set-theme").selectOption(theme);
-      for (const [name, title] of [["Tasks", "Tasks"], ["Telework", "Telework"], ["Travel", "Travel"], ["Leave", "Leave and Availability"]]) {
+      for (const [name, title] of [["Tasks", "Tasks"], ["Today", "Today"], ["Projects", "Projects"], ["Employees", "Employees"], ["Telework", "Telework"], ["Travel", "Travel"], ["Leave", "Leave and Availability"]]) {
         await go(name, title);
+        for (const close of await page.locator(".toast .close").all()) await close.click();
         await page.mouse.move(0, 0);
         await settled();
         await page.screenshot({ path: join(process.env.RADAR_SCREENSHOTS, `${name.toLowerCase()}-${theme}.png`) });
+        if (name === "Tasks") {
+          await page.getByRole("button", { name: "Plan week" }).click();
+          await page.mouse.move(0, 0);
+          await settled();
+          await page.screenshot({ path: join(process.env.RADAR_SCREENSHOTS, `planner-${theme}.png`) });
+          await planner.getByRole("button", { name: "Close planner" }).click();
+        }
       }
     }
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(network, []);
-  console.log("smoke-workspace: OK (board context and compact mode, availability search/reset, calendars, dialogs, 3 viewport sizes, no errors or network).");
+  console.log("smoke-workspace: OK (board context, planner, Undo, project and employee links, backup, availability, calendars, dialogs, 3 viewport sizes, no errors or network).");
 } finally {
   await browser.close();
 }
