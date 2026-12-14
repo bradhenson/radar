@@ -344,7 +344,7 @@
             <path d="M18 18 30 6A17 17 0 0 1 35 18Z" fill="currentColor" opacity=".24" stroke="none" />
             <path d="M18 18 30 6" stroke-width="2.7" />
             <circle cx="18" cy="18" r="3" fill="currentColor" stroke="none" />
-            <circle cx="8" cy="9" r="2.3" fill="var(--success)" stroke="none" />
+            <circle cx="8" cy="9" r="2.3" fill="white" stroke="none" />
           </svg>
           <span class="brand-wordmark">{app.settings.applicationName}</span>
         </span>
@@ -471,7 +471,7 @@
               title={badge ? item.label + " · " + badge.description : item.label}
               aria-label={item.label}
             >
-              <span class="nav-icon"><Icon name={item.icon} size={17} /></span>
+              <span class="nav-icon"><Icon name={item.icon} size={18} /></span>
               <span class="nav-label">{item.label}</span>
               {@render navCount(badge)}
             </a>
@@ -615,7 +615,9 @@
   .shell {
     display: flex;
     flex-direction: column;
-    --rail: 13.5rem;
+    --rail: 14rem;
+    --nav-bg: #0d2531;
+    --mint: #8bf1d5;
     min-height: 100vh;
     background: var(--bg);
   }
@@ -664,8 +666,14 @@
     display: flex; align-items: center; gap: .7rem; width: var(--rail); flex: none;
     padding: 0 .9rem 0 1.24rem; margin-left: -1.1rem;
   }
-  .brand-wordmark { font-size: 1.08rem; font-weight: 730; letter-spacing: .115em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .brand-icon { width: 2rem; height: 2rem; flex: none; color: var(--accent); }
+  .brand-wordmark { font-size: 1.16rem; font-weight: 740; letter-spacing: .13em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-icon { width: 2.15rem; height: 2.15rem; flex: none; color: var(--mint); }
+  @media (min-width: 701px) {
+    .brand { min-height: var(--topbar-h); margin-block: -.7rem; background: var(--nav-bg); color: #fff; padding-inline: 1.15rem; }
+    .desktop-shell .brand { margin-block: -.25rem; }
+    .collapsed .brand { justify-content: center; }
+    .topbar::after { content: ""; position: absolute; left: 0; bottom: -1px; width: var(--rail); height: 2px; background: var(--nav-bg); }
+  }
   .sidebar-toggle { margin-left: .6rem; }
   .current-date {
     color: var(--text-muted); background: none; border: 0; padding: 0 .35rem;
@@ -725,7 +733,7 @@
     min-height: 2.15rem;
     padding: .2rem .45rem .2rem .6rem;
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: 20px;
     background: color-mix(in srgb, var(--bg) 82%, transparent);
     box-shadow: none;
     color: var(--text-muted);
@@ -774,8 +782,16 @@
     display: flex;
     flex-direction: column;
     padding: 0;
-    border-right: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface) 55%, var(--bg));
+    --surface-2: #203e4b;
+    --text: #f5fbff;
+    --text-muted: #a6bfca;
+    --border: #ffffff20;
+    --border-strong: #ffffff30;
+    --overdue-bg: #583944;
+    --overdue-fg: #ffb8b5;
+    --warning: #ffce87;
+    --accent: var(--mint);
+    background: linear-gradient(var(--nav-bg), #102c38 70%, var(--nav-bg));
     position: sticky;
     top: var(--topbar-h);
     align-self: flex-start;
@@ -787,15 +803,15 @@
     display: flex;
     align-items: center;
     position: relative;
-    gap: .73rem; min-height: 2.15rem; padding: .35rem .75rem; border-radius: 8px;
+    gap: .8rem; min-height: 2.35rem; padding: .35rem .75rem; border-radius: 10px;
     color: color-mix(in srgb, var(--text-muted) 80%, var(--text)); text-decoration: none;
     margin-bottom: .12rem; font-weight: 500;
     transition: background-color .12s ease, color .12s ease;
   }
   .sidenav a:hover { background: color-mix(in srgb, var(--surface-2) 80%, transparent); color: var(--text); text-decoration: none; }
   .sidenav a.active {
-    background: var(--accent-soft);
-    color: var(--accent);
+    background: var(--mint);
+    color: var(--nav-bg);
     font-weight: 650;
   }
   .nav-icon {
@@ -806,6 +822,8 @@
     opacity: .85;
   }
   .sidenav a.active .nav-icon { opacity: 1; }
+  .sidenav a:focus-visible, .sidenav button:focus-visible { outline-color: var(--mint); }
+  .sidenav .nav-count { border: none; }
   /* Count badge: a neutral pill for an open decision, the overdue colors for
      something already late. Pushed to the row's right edge in the sidebar. */
   .nav-count {
@@ -831,17 +849,17 @@
   .sidenav .section {
     font-size: .66rem;
     text-transform: uppercase;
-    letter-spacing: .1em;
+    letter-spacing: .18em;
     color: var(--text-muted);
     margin: 1.25rem .75rem .45rem;
     font-weight: 750;
-    opacity: .8;
+    opacity: .9;
   }
   .sidenav .section:first-child { margin-top: 0; }
   .sidenav-footer { padding: .7rem .85rem; border-top: 1px solid var(--border); }
   .sidenav-footer .backup-chip {
-    width: 100%; justify-content: flex-start; gap: .7rem; background: transparent;
-    border: 0; border-radius: 8px; padding: .28rem .75rem; box-shadow: none;
+    width: 100%; justify-content: flex-start; gap: .7rem; background: #ffffff08;
+    border: 1px solid var(--border); border-radius: 11px; padding: .55rem .75rem; box-shadow: none;
     color: var(--text); text-align: left; font-size: .83rem;
   }
   .backup-text small { display: block; color: var(--text-muted); font-size: .73rem; font-weight: 450; }
@@ -853,7 +871,7 @@
   .collapsed .destinations { padding: 1rem .55rem; }
   .collapsed .sidenav a, .collapsed .sidenav-footer .backup-chip { justify-content: center; min-height: 2.4rem; padding: 0; }
   .collapsed .nav-count { position: absolute; top: 0; right: -.1rem; font-size: .6rem; padding: 0 .18rem; min-width: 1rem; }
-  @media (max-height: 855px) {
+  @media (max-height: 948px) {
     .sidenav a { min-height: 1.95rem; padding-block: .28rem; margin-bottom: 0; }
     .sidenav .section { margin-block: .8rem .25rem; }
     .destinations { padding-top: .85rem; }
@@ -959,7 +977,7 @@
     .topbar { flex-wrap: wrap; gap: .25rem; padding-inline: .6rem; }
     .brand { width: auto; max-width: 100%; padding: 0; margin: 0; gap: .4rem; }
     .brand-wordmark { font-size: .9rem; }
-    .brand-icon { width: 1.6rem; height: 1.6rem; }
+    .brand-icon { width: 1.6rem; height: 1.6rem; color: var(--accent); }
     .backup-chip { font-size: .7rem; padding-inline: .5rem; }
     .body { flex-direction: column; }
     .recovery-banner {

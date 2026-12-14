@@ -345,173 +345,205 @@
   }
 </script>
 
-<FormPage title={isNewTask ? "New Task" : "Task"} onclose={() => void autosaveAndClose()}>
-  <form
-    onsubmit={(e) => {
-      e.preventDefault();
-      void save();
-    }}
-  >
-    <label for="td-title">Title <span class="req">*</span></label>
-    <input id="td-title" type="text" bind:value={draft.title} maxlength="200" style="width:100%" />
-    {#if error}<div class="field-error">{error}</div>{/if}
+<FormPage wide title={isNewTask ? "New Task" : "Task"} onclose={() => void autosaveAndClose()}>
+  <div class="editor">
+    <form
+      onsubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <section class="writing">
+        <label for="td-title">Title <span class="req">*</span></label>
+        <input id="td-title" type="text" bind:value={draft.title} maxlength="200" placeholder="What needs to happen?" />
+        {#if error}<div class="field-error" role="alert">{error}</div>{/if}
 
-    <label for="td-desc">Description</label>
-    <RichTextEditor id="td-desc" bind:value={draft.description} rows={4} maxlength={10000} ariaLabel="Task description" />
-    <label class="show-on-card">
-      <input
-        type="checkbox"
-        checked={draft.showOnCard === "description"}
-        onchange={(e) => (draft.showOnCard = (e.currentTarget as HTMLInputElement).checked ? "description" : undefined)}
-      />
-      Show description on card
-    </label>
-
-    <div class="grid">
-      <div>
-        <label for="td-status">Status</label>
-        <!-- Complete stays selectable as a plain label. Done (which also archives)
-             is the button below; picking the status here only labels the task. -->
-        <select id="td-status" bind:value={draft.status} style="width:100%">
-          {#each TASK_STATUSES as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
-        </select>
-      </div>
-      <div>
-        <label for="td-column">Board column</label>
-        <select id="td-column" bind:value={draft.boardColumnId} style="width:100%">
-          {#each app.boardColumnOptions(draft.boardColumnId) as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
-        </select>
-      </div>
-      <div>
-        <label for="td-priority">Priority</label>
-        <select id="td-priority" bind:value={draft.priority} style="width:100%">
-          {#each TASK_PRIORITIES as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
-        </select>
-      </div>
-      <div>
-        <label for="td-emp">Employee</label>
-        <select id="td-emp" bind:value={draft.employeeId} style="width:100%">
-          <option value={undefined}>(none)</option>
-          {#each app.activeEmployees as e (e.id)}<option value={e.id}>{e.displayName}</option>{/each}
-        </select>
-      </div>
-      <div>
-        <label for="td-proj">Project</label>
-        <select id="td-proj" bind:value={draft.projectId} style="width:100%">
-          <option value={undefined}>(none)</option>
-          {#each app.activeProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-        </select>
-      </div>
-      <div>
-        <label for="td-start">Start date</label>
-        <input id="td-start" type="date" bind:value={draft.startDate} style="width:100%" />
-      </div>
-      <div>
-        <label for="td-due">Due date</label>
-        <input id="td-due" type="date" bind:value={draft.dueDate} style="width:100%" />
-      </div>
-      <div>
-        <label for="td-reminder">Reminder date</label>
-        <input id="td-reminder" type="date" bind:value={draft.reminderDate} style="width:100%" />
-      </div>
-      <div>
-        <label for="td-tags">Tags <span class="field-hint">(comma separated)</span></label>
-        <input id="td-tags" type="text" bind:value={tagsText} style="width:100%" />
-      </div>
-    </div>
-
-    <div style="display:flex; gap:.5rem; margin-top:1rem; flex-wrap:wrap;">
-      <button type="submit" class="primary" disabled={saving}>{saving ? "Saving..." : isNewTask ? "Create task" : "Save"}</button>
-      {#if !isNewTask && !initialTask.isArchived}
-        <button type="button" title="Mark done and move to Archive" onclick={() => void markDone()}>Done</button>
-      {/if}
-      {#if !isNewTask && !initialTask.isArchived}
-        <button type="button" class="icon-btn" aria-label="Archive task" title="Archive" onclick={() => void archive()}><Icon name="archive" size={17} /></button>
-      {/if}
-      {#if !isNewTask}
-        <button type="button" class="icon-btn danger" disabled={saving || deleting} aria-label="Delete task" title={deleting ? "Deleting…" : "Delete"} onclick={() => void deleteTask()}><Icon name="trash" size={17} /></button>
-      {/if}
-      <span class="spacer"></span>
-      <button type="button" onclick={discardAndClose} title="Close without saving changes">Cancel</button>
-    </div>
-  </form>
-
-  {#if !isNewTask}
-    <hr style="border:none; border-top:1px solid var(--border); margin:1rem 0" />
-
-    <div class="sections">
-      <section>
-        <h3>Checklist {#if checklist.length}<span class="muted small">({checklist.filter((c) => c.isComplete).length} of {checklist.length} complete)</span>{/if}</h3>
+        <label for="td-desc">Description</label>
+        <RichTextEditor id="td-desc" bind:value={draft.description} rows={4} maxlength={10000} ariaLabel="Task description" />
         <label class="show-on-card">
           <input
             type="checkbox"
-            checked={draft.showOnCard === "checklist"}
-            onchange={(e) => (draft.showOnCard = (e.currentTarget as HTMLInputElement).checked ? "checklist" : undefined)}
+            checked={draft.showOnCard === "description"}
+            onchange={(e) => (draft.showOnCard = (e.currentTarget as HTMLInputElement).checked ? "description" : undefined)}
           />
-          Show checklist on card
+          Show description on card
         </label>
-        <ul class="checklist">
-          {#each checklist as item (item.id)}
-            <li>
-              <label class="check-label">
-                <input type="checkbox" checked={item.isComplete} onchange={() => void toggleChecklist(item.id)} />
-                <span class:done={item.isComplete}>{item.title}</span>
-              </label>
-            </li>
-          {/each}
-        </ul>
-        <div style="display:flex; gap:.4rem;">
-          <input
-            type="text"
-            placeholder="Add checklist item"
-            bind:value={newChecklistItem}
-            maxlength="200"
-            style="flex:1"
-            onkeydown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void addChecklistItem();
-              }
-            }}
-          />
-          <button type="button" onclick={() => void addChecklistItem()}>Add</button>
-        </div>
       </section>
 
-      <section>
-        <h3>Notes</h3>
-        <div class="note-entry">
-          <RichTextEditor id="td-new-note" bind:value={newNote} rows={3} maxlength={10000} placeholder="Add a note" ariaLabel="New task note" />
-          <button type="button" onclick={() => void addNote()}>Add</button>
-        </div>
-        {#each notes as note (note.id)}
-          <div class="note">
-            <div class="small muted">{formatTimestamp(note.createdAt)}</div>
-            <RichTextView value={note.body} compact />
+      <section class="properties">
+        <h2><Icon name="board" /> Task details</h2>
+        <div class="fields">
+          <div>
+            <label for="td-status">Status</label>
+            <!-- Complete stays selectable as a plain label. Done (which also archives)
+                 is the button below; picking the status here only labels the task. -->
+            <select id="td-status" bind:value={draft.status} style="width:100%">
+              {#each TASK_STATUSES as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
+            </select>
           </div>
-        {/each}
+          <div>
+            <label for="td-column">Board column</label>
+            <select id="td-column" bind:value={draft.boardColumnId} style="width:100%">
+              {#each app.boardColumnOptions(draft.boardColumnId) as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
+            </select>
+          </div>
+          <div>
+            <label for="td-priority">Priority</label>
+            <select id="td-priority" bind:value={draft.priority} style="width:100%">
+              {#each TASK_PRIORITIES as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
+            </select>
+          </div>
+          <div>
+            <label for="td-emp">Employee</label>
+            <select id="td-emp" bind:value={draft.employeeId} style="width:100%">
+              <option value={undefined}>(none)</option>
+              {#each app.activeEmployees as e (e.id)}<option value={e.id}>{e.displayName}</option>{/each}
+            </select>
+          </div>
+          <div class="whole">
+            <label for="td-proj">Project</label>
+            <select id="td-proj" bind:value={draft.projectId} style="width:100%">
+              <option value={undefined}>(none)</option>
+              {#each app.activeProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+            </select>
+          </div>
+        </div>
+        <h2><Icon name="calendar" /> Schedule</h2>
+        <div class="fields">
+          <div>
+            <label for="td-start">Start date</label>
+            <input id="td-start" type="date" bind:value={draft.startDate} style="width:100%" />
+          </div>
+          <div>
+            <label for="td-due">Due date</label>
+            <input id="td-due" type="date" bind:value={draft.dueDate} style="width:100%" />
+          </div>
+          <div class="whole">
+            <label for="td-reminder">Reminder date</label>
+            <input id="td-reminder" type="date" bind:value={draft.reminderDate} style="width:100%" />
+          </div>
+        </div>
+        <div class="tags">
+          <label for="td-tags">Tags <span class="field-hint">(comma separated)</span></label>
+          <input id="td-tags" type="text" bind:value={tagsText} style="width:100%" />
+        </div>
       </section>
-    </div>
 
-    {#if activity.length}
-      <section style="margin-top:1rem">
-        <h3>Recent activity</h3>
-        <ul class="activity">
-          {#each activity as entry (entry.id)}
-            <li><span class="muted small">{formatTimestamp(entry.timestamp)}</span> — {entry.summary}</li>
+      <div class="actions">
+        <button type="submit" class="primary" disabled={saving}>{saving ? "Saving..." : isNewTask ? "Create task" : "Save"}</button>
+        {#if !isNewTask && !initialTask.isArchived}
+          <button type="button" class="finish" title="Mark done and move to Archive" onclick={() => void markDone()}><Icon name="done" size={16} /> Done</button>
+        {/if}
+        {#if !isNewTask && !initialTask.isArchived}
+          <button type="button" class="icon-btn" aria-label="Archive task" title="Archive" onclick={() => void archive()}><Icon name="archive" size={17} /></button>
+        {/if}
+        {#if !isNewTask}
+          <button type="button" class="icon-btn danger" disabled={saving || deleting} aria-label="Delete task" title={deleting ? "Deleting…" : "Delete"} onclick={() => void deleteTask()}><Icon name="trash" size={17} /></button>
+        {/if}
+        <span class="spacer"></span>
+        <button type="button" onclick={discardAndClose} title="Close without saving changes">Cancel</button>
+      </div>
+    </form>
+
+    {#if !isNewTask}
+      <div class="sections">
+        <section>
+          <h2><Icon name="done" /> Checklist {#if checklist.length}<span class="muted small">({checklist.filter((c) => c.isComplete).length} of {checklist.length} complete)</span>{/if}</h2>
+          <label class="show-on-card">
+            <input
+              type="checkbox"
+              checked={draft.showOnCard === "checklist"}
+              onchange={(e) => (draft.showOnCard = (e.currentTarget as HTMLInputElement).checked ? "checklist" : undefined)}
+            />
+            Show checklist on card
+          </label>
+          <ul class="checklist">
+            {#each checklist as item (item.id)}
+              <li>
+                <label class="check-label">
+                  <input type="checkbox" checked={item.isComplete} onchange={() => void toggleChecklist(item.id)} />
+                  <span class:done={item.isComplete}>{item.title}</span>
+                </label>
+              </li>
+            {/each}
+          </ul>
+          <div style="display:flex; gap:.4rem;">
+            <input
+              type="text"
+              placeholder="Add checklist item"
+              aria-label="Add checklist item"
+              bind:value={newChecklistItem}
+              maxlength="200"
+              style="flex:1"
+              onkeydown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void addChecklistItem();
+                }
+              }}
+            />
+            <button type="button" onclick={() => void addChecklistItem()}>Add</button>
+          </div>
+        </section>
+
+        <section>
+          <h2><Icon name="notes" /> Notes</h2>
+          <div class="note-entry">
+            <RichTextEditor id="td-new-note" bind:value={newNote} rows={3} maxlength={10000} placeholder="Add a note" ariaLabel="New task note" />
+            <button type="button" onclick={() => void addNote()}>Add</button>
+          </div>
+          {#each notes as note (note.id)}
+            <div class="note">
+              <div class="small muted">{formatTimestamp(note.createdAt)}</div>
+              <RichTextView value={note.body} compact />
+            </div>
           {/each}
-        </ul>
-      </section>
+        </section>
+        {#if activity.length}
+          <section>
+            <h2><Icon name="activity" /> Recent activity</h2>
+            <ul class="activity">
+              {#each activity as entry (entry.id)}
+                <li><span class="muted small">{formatTimestamp(entry.timestamp)}</span> — {entry.summary}</li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+      </div>
     {/if}
-  {/if}
+  </div>
 </FormPage>
 
 <style>
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0 .8rem;
+  .editor {
+    display: grid; align-items: start;
+    grid-template-columns: minmax(0, 1fr) clamp(22rem, 30vw, 28rem);
+    grid-template-rows: max-content max-content 1fr;
+    gap: 1rem 1.3rem;
   }
+  form { display: contents; }
+  section {
+    min-width: 0; padding: 1.2rem 1.35rem;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow);
+  }
+  .writing { background: linear-gradient(140deg, var(--accent-soft), transparent 46%), var(--surface); }
+  .writing label:first-child { margin-top: 0; }
+  #td-title { width: 100%; font-weight: 600; font-size: 1.28rem; letter-spacing: -.02em; }
+  h2, .actions, .finish { display: flex; align-items: center; gap: .55rem; }
+  h2 { font-size: 1.03rem; font-weight: 650; margin-bottom: .8rem; }
+  h2 :global(svg) { color: var(--accent); }
+  .properties { grid-column: 2; grid-row: 1 / 4; }
+  .properties h2:not(:first-child), .tags {
+    margin-top: 1.2rem; border-top: 1px solid var(--border); padding-top: 1.15rem;
+  }
+  .tags label { margin-top: 0; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .8rem; }
+  .fields label { margin-top: 0; }
+  .fields > div, .note-entry > :global(*), .sections input { min-width: 0; }
+  .whole { grid-column: 1 / -1; }
+  .actions { flex-wrap: wrap; }
+  .actions .spacer { flex: 1; }
   .sections {
     display: flex;
     flex-direction: column;
@@ -524,8 +556,13 @@
     gap: .4rem;
     margin-bottom: .5rem;
   }
-  @media (max-width: 800px) {
-    .grid { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 1090px) {
+    .editor { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; }
+    .properties { grid-column: auto; grid-row: auto; }
+    section { padding: 1rem; }
+  }
+  @media (max-width: 420px) {
+    .fields { grid-template-columns: minmax(0,1fr); }
   }
   .show-on-card {
     display: flex;
@@ -541,5 +578,6 @@
   .check-label .done { text-decoration: line-through; color: var(--text-muted); }
   .note { border-top: 1px solid var(--border); padding: .4rem 0; }
   .activity { list-style: none; padding: 0; margin: 0; font-size: .85rem; }
-  .activity li { padding: .15rem 0; }
+  .activity li { padding: .35rem 0; overflow-wrap: anywhere; }
+  .check-label span { overflow-wrap: anywhere; }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { recordColor } from "../utils/recordAppearance";
   // Project directory (plan 12.5, 16) with inline add/edit dialog.
   import { app } from "../stores/app.svelte";
   import { ui } from "../stores/ui.svelte";
@@ -186,7 +187,7 @@
 {/snippet}
 
 <div class="page">
-  <WorkspaceHeader title="Projects" section="Work">
+  <WorkspaceHeader title="Projects" section="Work" panoramic>
     {#snippet meta()}
       <div class="view-toggle" role="group" aria-label="Project view">
         <button type="button" class:active={portfolio} aria-pressed={portfolio} onclick={() => (portfolio = true)}><Icon name="projects" size={16} /> Portfolio</button>
@@ -213,7 +214,7 @@
       {#each rows as r (r.p.id)}
         {@const p = r.p}
         {@const next = r.progress.nextDue && app.tasks.find(t => t.projectId === p.id && !t.isArchived && t.status !== "complete" && t.status !== "cancelled" && t.dueDate === r.progress.nextDue)}
-        <article id={"project-" + p.id} class="card" class:expanded={expandedId === p.id}>
+        <article id={"project-" + p.id} class="card" data-tone={recordColor(p.id)} class:expanded={expandedId === p.id}>
           <div class="project-heading">
             <span class="folder"><Icon name="projects" size={21} /></span>
             <span class="badge project-status-{p.status}">{humanizeCode(p.status)}</span>
@@ -346,9 +347,10 @@
 
 <style>
   .portfolio { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); gap: 1rem; align-items: start; }
-  .portfolio article { min-width: 0; padding: 1.2rem; --hue: var(--accent); }
-  .portfolio article:nth-child(3n+2) { --hue: var(--violet); }
-  .portfolio article:nth-child(3n) { --hue: var(--success); }
+  .portfolio article {
+    min-width: 0; padding: 1.2rem; --hue: var(--ink);
+    background: linear-gradient(155deg, color-mix(in srgb, var(--ink) 9%, transparent), transparent 46%), var(--surface);
+  }
   .portfolio .expanded { border-color: var(--accent); }
   .project-heading, .totals, .next, .portfolio-actions, .open-board, .disclosure-link, .detail-link { display: flex; align-items: center; gap: .5rem; }
   .folder { display: grid; place-items: center; margin-right: auto; width: 2.4rem; height: 2.4rem; border-radius: 10px; color: var(--hue); background: color-mix(in srgb, var(--hue) 14%, transparent); }

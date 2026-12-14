@@ -11,11 +11,13 @@
    */
   let {
     title,
+    wide = false,
     onclose,
     unsavedGuard,
     children
   }: {
     title: string;
+    wide?: boolean;
     onclose: () => void;
     /** Return true while the form holds unsaved changes; ✕/Escape then ask first. */
     unsavedGuard?: () => boolean;
@@ -62,7 +64,7 @@
 <!-- Escape-to-close scoped to the region; the form is a page, not a modal,
      so this is an added keyboard affordance rather than a requirement. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="page form-page" aria-label={title} tabindex="-1" bind:this={pageEl} onkeydown={onKeydown}>
+<section class="page form-page" class:wide aria-label={title} tabindex="-1" bind:this={pageEl} onkeydown={onKeydown}>
   <div class="page-header">
     <h1>{title}</h1>
     <span class="spacer"></span>
@@ -131,4 +133,7 @@
   /* Form fields stretched across the full content width read poorly; keep
      the editing column at a comfortable line length. */
   .body { max-width: 56rem; }
+  .wide .page-header, .wide .body { max-width: none; }
+  .wide .page-header { margin-bottom: 1rem; align-items: center; }
+  .wide h1 { font-size: 1.85rem; letter-spacing: -.035em; }
 </style>

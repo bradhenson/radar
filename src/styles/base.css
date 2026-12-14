@@ -22,9 +22,9 @@
   --text-muted: #5b6a80;
 
   /* Brand */
-  --accent: #3661e4;
-  --accent-hover: #2b51c7;
-  --accent-soft: #e9eefc;
+  --accent: #006e67;
+  --accent-hover: #015d58;
+  --accent-soft: #d8f4eb;
   --accent-text: #ffffff;
 
   /* Semantics */
@@ -38,13 +38,13 @@
   --duesoon-fg: #755c04;
   --success-bg: #dff3e6;
   --success-fg: #0e5c2e;
-  --avatar-bg: #dfe8fb;
-  --avatar-fg: #2b4bad;
+  --avatar-bg: #d4f1ed;
+  --avatar-fg: #005c54;
 
   /* Shape + depth */
   --violet: #7551c3;
-  --radius: 8px;
-  --radius-lg: 13px;
+  --radius: 10px;
+  --radius-lg: 16px;
   --shadow-xs: 0 1px 2px rgba(18, 26, 43, 0.06);
   --shadow: 0 1px 3px rgba(18, 26, 43, 0.04);
   --shadow-lg: 0 4px 12px rgba(18, 26, 43, 0.1), 0 20px 48px rgba(18, 26, 43, 0.14);
@@ -70,9 +70,9 @@
   --text-muted: #a4b1c6;
 
   --violet: #b59afb;
-  --accent: #80b6ff;
-  --accent-hover: #a3caff;
-  --accent-soft: #1e2f42;
+  --accent: #82e9d0;
+  --accent-hover: #abf8e6;
+  --accent-soft: #193f42;
   --accent-text: #091930;
 
   --danger: #ff8d9f;
@@ -84,8 +84,8 @@
   --duesoon-fg: #e8ce7f;
   --success-bg: #1c3d2b;
   --success-fg: #8fe0b2;
-  --avatar-bg: #1c3a55;
-  --avatar-fg: #a8d2fa;
+  --avatar-bg: #205056;
+  --avatar-fg: #b2f3df;
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
@@ -183,6 +183,14 @@
 }
 
 /* ---------- base ---------- */
+
+/* Paired by record ID across project cards, tasks and people shortcuts. */
+[data-tone="iris"] { --ink: light-dark(#6545b4, #c9b3ff); }
+[data-tone="lagoon"] { --ink: light-dark(#006b71, #7ce3e3); }
+[data-tone="berry"] { --ink: light-dark(#a22d6a, #ffadd1); }
+[data-tone="azure"] { --ink: light-dark(#2959b6, #91c5ff); }
+[data-tone="copper"] { --ink: light-dark(#97451c, #ffba95); }
+[data-tone="fern"] { --ink: light-dark(#467222, #b2e492); }
 
 * { box-sizing: border-box; }
 
@@ -612,8 +620,7 @@ table.data tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accen
   background: color-mix(in srgb, var(--surface) 82%, transparent);
   backdrop-filter: blur(16px) saturate(1.5);
 }
-/* Side / compact nav sit beside content, not over it: translucency only. */
-:root[data-look^="glass"] .sidenav,
+/* The compact navigation uses the same surface as the app bar. */
 :root[data-look^="glass"] .compactnav {
   background: color-mix(in srgb, var(--surface) 42%, transparent);
 }
@@ -713,7 +720,6 @@ table.data tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accen
   }
   :root[data-look^="glass"] body::before { background: var(--bg); }
   :root[data-look^="glass"] .topbar,
-  :root[data-look^="glass"] .sidenav,
   :root[data-look^="glass"] .compactnav { background: var(--surface); }
   :root[data-look^="glass"] .topbar,
   :root[data-look^="glass"] .dialog,

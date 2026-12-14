@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### A new look for RADAR
+
+- Tasks, Today and Projects now share a coastal illustration with a daytime and nighttime scene. The sidebar uses a dark background in both themes. Compact density leaves more room for work.
+- The board uses open lanes with colored headings. Select a person's initials above the lanes to filter their tasks on wide screens. The same initials and colors appear in Employees. Project labels keep their colors in the portfolio.
+- The task editor shows the description, checklist and notes beside assignment and scheduling fields on wide screens. Narrow windows stack them in a single column.
+
 ### Plan the week from the task board
 
 - **Tasks** now has a **Plan week** panel. Drag a card onto a day, or activate its date and choose a day with the keyboard. The planner shows the assignee's leave, travel and situational telework alongside team commitments. Changing a deadline keeps the card in its lane. Undo is available on the board and calendar.

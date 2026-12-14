@@ -3,6 +3,7 @@
   import { app } from "../stores/app.svelte";
   import { ui } from "../stores/ui.svelte";
   import { router } from "../app/router.svelte";
+  import { initials, recordColor } from "../utils/recordAppearance";
   import EmployeeForm from "../components/forms/EmployeeForm.svelte";
   import Dialog from "../components/common/Dialog.svelte";
   import EmptyState from "../components/common/EmptyState.svelte";
@@ -327,8 +328,10 @@
                 onclick={(ev) => {
                   ev.stopPropagation();
                   router.go("employees", r.e.id);
-                }}>{r.e.displayName}</button
-              >
+                }}>
+                <span aria-hidden="true" class="initials" data-tone={recordColor(r.e.id)}>{initials(r.e.displayName)}</span>
+                {r.e.displayName}
+              </button>
               {#if r.onLeaveNow || r.onTravelNow || r.teleworkToday}
                 <span class="where-today">
                   {#if r.onLeaveNow}<span class="where-chip" title="On leave today"><Icon name="leave" size={12} /> Leave</span>{/if}
@@ -448,6 +451,13 @@
 
 <style>
   .employee-board { display: inline-flex; align-items: center; white-space: nowrap; gap: .35rem; font-size: .8rem; }
+  .cell-link { display: inline-flex; gap: .65rem; align-items: center; }
+  .initials {
+    display: inline-grid; place-items: center; flex: none; border-radius: 50%;
+    height: 2rem; width: 2rem; font-size: .73rem; font-weight: 700;
+    background: color-mix(in srgb, var(--ink) 17%, transparent); color: var(--ink);
+  }
+  :global([data-density="compact"]) .initials { height: 1.5rem; width: 1.5rem; font-size: .65rem; }
   .where-today {
     display: inline-flex;
     flex-wrap: wrap;

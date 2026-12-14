@@ -117,7 +117,7 @@
 </script>
 
 <div class="page today-page">
-  <WorkspaceHeader title="Today" section="Work">
+  <WorkspaceHeader title="Today" section="Work" panoramic>
     {#snippet meta()}<span>{formatLongDate(app.today)}</span>{/snippet}
     {#snippet actions()}
       <button type="button" onclick={() => (ui.quickNoteOpen = true)}><Icon name="notes" size={16} /> Quick Note</button>

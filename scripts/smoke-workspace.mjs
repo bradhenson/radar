@@ -34,6 +34,19 @@ try {
   }
 
   await go("Tasks", "Tasks");
+  const person = page.getByRole("group", { name: "Filter by assignee" }).getByRole("button").first();
+  const assignee = await person.getAttribute("title");
+  const cardCount = await page.locator(".task-card").count();
+  await person.press("Enter");
+  const filtered = await page.locator(".task-card").count();
+  assert.ok(filtered > 0 && filtered < cardCount);
+  assert.equal(await page.locator(".task-card .assignee").count(), filtered);
+  assert.ok((await page.locator(".task-card .assignee span:last-child").allTextContents()).every(name => name === assignee));
+  await person.press("Space");
+  assert.equal(await page.locator(".task-card").count(), cardCount);
+  await page.getByRole("button", { name: "Show all employees in filters" }).click();
+  assert.ok(await page.getByRole("combobox", { name: "Filter by employee" }).evaluate(el => el === document.activeElement));
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Search" });
   await palette.getByRole("option", { name: /Quick add task/ }).waitFor();
@@ -168,13 +181,24 @@ try {
   }
 
   // A desktop and a narrow layout must contain overflow in the board/tables.
-  for (const width of [1280, 700, 390]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const width of [1366, 1280, 700, 390]) {
+    await page.setViewportSize({ width, height: width > 700 ? 768 : 900 });
     await page.locator(width <= 700 ? ".compactnav" : ".sidenav").waitFor();
     for (const [name, title] of [["Tasks", "Tasks"], ["Telework", "Telework"], ["Travel", "Travel"], ["Leave", "Leave and Availability"]]) {
       await go(name, title);
       await settled();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name} spills out of viewport at ${width}px`);
+      if (name === "Tasks") {
+        if (width >= 1280) {
+          assert.ok(await page.locator(".columns").evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Four lanes must fit at ${width}px`);
+          assert.ok(await page.locator(".board-toolbar").evaluate(el => el.clientHeight < 50), `Toolbar wraps at ${width}px`);
+        }
+        await page.locator(".task-card .card-open").first().click();
+        const editor = page.locator(".form-page");
+        await editor.waitFor();
+        assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Task editor spills at ${width}px`);
+        await page.getByRole("button", { name: "Close", exact: true }).click();
+      }
     }
   }
 
@@ -190,6 +214,12 @@ try {
         for (const close of await page.locator(".toast .close").all()) await close.click();
         await page.mouse.move(0, 0);
         await settled();
+        // The previous editor check may have left a lane scrolled to its
+        // last card. Compare both themes from the same starting position.
+        if (name === "Tasks") {
+          await page.locator(".columns, .cards").evaluateAll(lanes => lanes.forEach(lane => lane.scrollTo(0, 0)));
+        }
+        await page.locator(".sidenav").evaluate(nav => Promise.allSettled(nav.getAnimations({ subtree: true }).map(a => a.finished)));
         await page.screenshot({ path: join(process.env.RADAR_SCREENSHOTS, `${name.toLowerCase()}-${theme}.png`) });
         if (name === "Tasks") {
           await page.getByRole("button", { name: "Plan week" }).click();
@@ -197,13 +227,19 @@ try {
           await settled();
           await page.screenshot({ path: join(process.env.RADAR_SCREENSHOTS, `planner-${theme}.png`) });
           await planner.getByRole("button", { name: "Close planner" }).click();
+          await page.locator(".task-card:has(.card-checklist) .card-open").first().click();
+          await page.locator("#td-title").waitFor();
+          await page.mouse.move(0, 0);
+          await settled();
+          await page.screenshot({ path: join(process.env.RADAR_SCREENSHOTS, `editor-${theme}.png`) });
+          await page.getByRole("button", { name: "Close", exact: true }).click();
         }
       }
     }
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(network, []);
-  console.log("smoke-workspace: OK (board context, planner, Undo, project and employee links, backup, availability, calendars, dialogs, 3 viewport sizes, no errors or network).");
+  console.log("smoke-workspace: OK (assignees, editor, board context, planner, Undo, project and employee links, backup, availability, calendars, dialogs, responsive layouts, no errors or network).");
 } finally {
   await browser.close();
 }

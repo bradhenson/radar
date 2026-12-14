@@ -17,6 +17,7 @@
   import { filtersForView, matchingView, savedViewNameError, type BoardViewFilters } from "../domain/rules/savedViews";
   import { isValidIsoDate } from "../utils/dates";
   import { newId } from "../utils/ids";
+  import { initials, recordColor } from "../utils/recordAppearance";
   import { recurrenceSummary } from "../domain/rules/recurrence";
   import {
     TASK_PRIORITIES,
@@ -157,6 +158,18 @@
       }
     }
     ui.openTaskDetail(id);
+  }
+
+  // Keep the shortcuts in place while a filter changes the visible cards.
+  let assignees = $derived.by(() => {
+    const assigned = new Set(app.tasks.filter(t => !t.isArchived && t.status !== "cancelled").map(t => t.employeeId));
+    return app.activeEmployees.filter(e => assigned.has(e.id));
+  });
+  let employeeSelect = $state<HTMLSelectElement>();
+  async function showEmployees() {
+    filtersOpen = true;
+    await tick();
+    employeeSelect?.focus();
   }
 
   // Dropdown/search filters establish the board's working set. Summary pills
@@ -519,17 +532,6 @@
     });
   }
 
-  function employeeInitials(employeeId: string | undefined): string {
-    const name = app.employeeName(employeeId);
-    if (!name) return "";
-    return name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("");
-  }
-
   let anyFilter = $derived(
     Boolean(search || filterEmployee || filterCompetency || filterProject || filterPriority || summaryFilter)
   );
@@ -640,7 +642,7 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && cancelTransientState()} />
 
 <div class="page board-page" class:list-mode={view !== "board"}>
-  <WorkspaceHeader title="Tasks" section="Work">
+  <WorkspaceHeader title="Tasks" section="Work" panoramic>
     {#snippet meta()}
       <div class="view-toggle" role="group" aria-label="Task view">
         <button type="button" class:active={view === "board"} aria-pressed={view === "board"} onclick={() => (view = "board")}><Icon name="board" size={16} /> Board</button>
@@ -678,6 +680,21 @@
       {/each}
     </div>
     <div class="tools">
+      {#if assignees.length}
+        <div class="people-filter" role="group" aria-label="Filter by assignee">
+          {#each assignees.slice(0, 4) as person (person.id)}
+            <button type="button" class="avatar" data-tone={recordColor(person.id)}
+              aria-label={"Filter tasks for " + person.displayName} title={person.displayName}
+              aria-pressed={filterEmployee === person.id}
+              onclick={() => (filterEmployee = filterEmployee === person.id ? "" : person.id)}>
+              {initials(person.displayName)}
+            </button>
+          {/each}
+          {#if assignees.length > 4}
+            <button type="button" class="avatar" title="All employees" aria-label="Show all employees in filters" onclick={showEmployees}>+{assignees.length - 4}</button>
+          {/if}
+        </div>
+      {/if}
       <div class="search-field">
         <Icon name="search" size={16} />
         <input type="search" placeholder="Search tasks" bind:value={search} aria-label="Search tasks" />
@@ -689,7 +706,7 @@
   </div>
   {#if filtersOpen}
     <div class="filter-fields" role="group" aria-label="Board filters">
-      <select bind:value={filterEmployee} aria-label="Filter by employee">
+      <select bind:this={employeeSelect} bind:value={filterEmployee} aria-label="Filter by employee">
         <option value="">All employees</option>
         {#each app.employees.filter(e => !e.isArchived && (e.activeStatus === "active" || e.id === filterEmployee)) as e (e.id)}<option value={e.id}>{e.displayName}</option>{/each}
       </select>
@@ -824,7 +841,7 @@
               <td>
                 {#if task.employeeId}
                   <span class="assignee">
-                    <span class="avatar" aria-hidden="true">{employeeInitials(task.employeeId)}</span>
+                    <span class="avatar" data-tone={recordColor(task.employeeId)} aria-hidden="true">{initials(app.employeeName(task.employeeId))}</span>
                     <span>{row.employeeName}</span>
                   </span>
                 {:else}
@@ -973,7 +990,7 @@
                 {#if task.projectId || task.priority === "high" || task.priority === "critical"}
                   <div class="attributes">
                     {#if task.projectId}
-                      <button class="project-link" type="button" disabled={!project}
+                      <button class="project-link" data-tone={recordColor(task.projectId)} type="button" disabled={!project}
                         title={project?.name} onclick={() => router.go("projects", task.projectId)}>
                         <Icon name="projects" size={14} /><span>{app.projectName(task.projectId)}</span>
                       </button>
@@ -1069,7 +1086,7 @@
                     {#if task.employeeId}
                       <button type="button" class="assignee" title={"Open " + app.employeeName(task.employeeId)}
                         onclick={() => router.go("employees", task.employeeId)}>
-                        <span class="avatar" aria-hidden="true">{employeeInitials(task.employeeId)}</span>
+                        <span class="avatar" data-tone={recordColor(task.employeeId)} aria-hidden="true">{initials(app.employeeName(task.employeeId))}</span>
                         <span>{app.employeeName(task.employeeId)}</span>
                       </button>
                     {/if}
@@ -1178,13 +1195,12 @@
      be definite (not min-height) for the columns' max-height to resolve. */
   .board-page {
     max-width: none;
-    padding: 1.6rem 1.75rem 1rem;
+    padding: 1.35rem 1.6rem .6rem;
     display: flex;
     flex-direction: column;
     height: calc(100vh - var(--topbar-h));
   }
   .board-page :global(.workspace-header) { margin-bottom: .95rem; }
-  .board-page :global(.workspace-heading) { gap: .65rem 1.25rem; }
   .density-toggle, .toggle-plan, .board-new-task, .filter-toggle, .applied {
     display: inline-flex; align-items: center; justify-content: center; gap: .45rem; white-space: nowrap;
     font-size: .84rem; min-height: 2.25rem;
@@ -1241,20 +1257,31 @@
   .board-toolbar, .board-stats, .tools, .current-view, .search-field {
     display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
   }
-  .board-toolbar { justify-content: space-between; margin-bottom: 1rem; flex-shrink: 0; }
+  .board-toolbar { justify-content: space-between; margin-bottom: 1.15rem; flex-shrink: 0; }
   .board-stats { gap: .25rem; }
   .board-stats button {
     display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .6rem;
     background: transparent; color: var(--text-muted); border: 1px solid transparent;
-    box-shadow: none; font-size: .82rem; white-space: nowrap;
+    box-shadow: none; font-size: .82rem; white-space: nowrap; border-radius: 2rem;
   }
   .board-stats button:hover { background: var(--surface-2); color: var(--text); }
   .board-stats button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  .board-stats strong { font-size: .74rem; font-weight: 650; border-radius: .35rem; padding: .04rem .33rem; background: var(--surface-2); }
+  .board-stats strong { font-size: .74rem; font-weight: 650; border-radius: 1rem; padding: .04rem .4rem; background: var(--surface-2); }
   .board-stats .active strong { background: var(--accent-soft); }
   .board-stats [data-filter="priority"] :global(svg), .board-stats [data-filter="overdue"] :global(svg) { color: var(--danger); }
   .board-stats [data-filter="due_soon"] :global(svg) { color: var(--warning); }
   .tools { flex-wrap: nowrap; }
+  .people-filter { display: flex; padding-right: .65rem; }
+  .people-filter .avatar {
+    --face: var(--ink, var(--text-muted));
+    position: relative; min-height: 0; padding: 0; box-shadow: none;
+    width: 2.15rem; height: 2.15rem; margin-left: -.37rem;
+    border: 2px solid var(--bg); font-size: .7rem;
+  }
+  .people-filter .avatar:hover, .people-filter .avatar:focus-visible,
+  .people-filter .avatar[aria-pressed="true"] { z-index: 1; border-color: var(--face); }
+  .people-filter .avatar[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .15rem; }
+  @media (max-width: 1260px) { .people-filter { display: none; } }
   .search-field { flex-wrap: nowrap; gap: 0; position: relative; color: var(--text-muted); min-width: 0; }
   .search-field :global(svg) { position: absolute; left: .7rem; pointer-events: none; }
   .search-field input { padding-left: 2rem; width: 12rem; min-width: 0; font-size: .82rem; }
@@ -1267,14 +1294,14 @@
   .board-body { flex: 1; min-height: 17rem; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); container-type: inline-size; }
   .board-body.planning { grid-template-columns: minmax(0, 1fr) clamp(18rem, 22vw, 22rem); gap: 1rem; }
   .columns {
-    display: flex; gap: .9rem; overflow-x: auto; padding: 0 0 .4rem;
+    display: flex; gap: .65rem; overflow-x: auto; padding: 0 0 .4rem;
   }
   .column {
-    background: var(--bucket-bg); border: 1px solid var(--border);
-    border-radius: var(--radius-lg); min-width: 16rem; flex: 1 0 0; max-width: 26rem;
+    --lane: var(--bucket-color, var(--text-muted));
+    min-width: 14rem; flex: 1 0 0; max-width: 26rem;
     display: flex; flex-direction: column;
   }
-  @container (min-width: 68rem) and (max-width: 92rem) {
+  @container (min-width: 62rem) and (max-width: 92rem) {
     .planning .columns { gap: .6rem; }
     .planning .column { min-width: 12rem; }
     .planning .task-card { padding-inline: .65rem; }
@@ -1282,13 +1309,26 @@
     .planning .set-date { flex: none; }
     .planning button.assignee span:last-child { position: absolute; clip-path: inset(50%); width: 1px; }
   }
+  @container (min-width: 62rem) and (max-width: 71rem) {
+    .planning .column { min-width: 10.25rem; }
+    .planning .bucket-row { padding-inline: .4rem; gap: .12rem; }
+    .planning .bucket-header, .planning .bucket-title { gap: .32rem; font-size: .83rem; }
+    .planning .cards { padding-inline: .1rem; }
+    .planning .task-card { padding-inline: .58rem; }
+    .planning .card-title { font-size: .9rem; }
+    .planning .attributes, .planning .card-footer { flex-wrap: wrap; }
+  }
   .column.column-drop-before {
     box-shadow: -4px 0 0 var(--accent), var(--shadow);
   }
   .column.column-drop-after {
     box-shadow: 4px 0 0 var(--accent), var(--shadow);
   }
-  .bucket-row { display: flex; align-items: center; gap: .45rem; padding: .65rem .7rem .55rem .9rem; }
+  .bucket-row {
+    display: flex; align-items: center; gap: .4rem; padding: .5rem .55rem .5rem .8rem;
+    background: color-mix(in srgb, var(--lane) 11%, transparent);
+    border-radius: 12px; margin: 0 .22rem .6rem;
+  }
   .bucket-header {
     display: flex; align-items: center; gap: .65rem; min-width: 0; flex: 1;
     cursor: grab; user-select: none; padding: .2rem 0;
@@ -1302,7 +1342,7 @@
     min-width: 0;
     gap: .5rem;
     font-weight: 700;
-    font-size: .92rem;
+    font-size: .94rem;
     color: var(--text);
   }
   .bucket-label {
@@ -1325,15 +1365,14 @@
     line-height: 1.2;
     cursor: text;
   }
-  .bucket-color { display: inline-flex; color: var(--bucket-color, var(--text-muted)); }
+  .bucket-color { display: inline-flex; color: var(--lane); }
   .column .count {
-    background: color-mix(in srgb, var(--bucket-color, var(--text-muted)) 12%, transparent);
-    color: color-mix(in srgb, var(--bucket-color, var(--text-muted)) 75%, var(--text));
-    padding: .05rem .42rem; border-radius: 6px; font-weight: 650; font-size: .75rem;
+    background: color-mix(in srgb, var(--lane) 16%, transparent); color: var(--text);
+    padding: .05rem .42rem; border-radius: 1rem; font-weight: 650; font-size: .75rem;
   }
-  .bucket-inbox { --bucket-color: var(--accent); }
+  .bucket-inbox { --bucket-color: light-dark(#306ace, #8cbaff); }
   .bucket-in_progress { --bucket-color: var(--violet); }
-  .bucket-waiting { --bucket-color: var(--warning); }
+  .bucket-waiting { --bucket-color: light-dark(#ac6003, #ffc569); }
   .bucket-complete { --bucket-color: var(--success); }
   .add-card-button, .empty-lane {
     display: inline-flex; align-items: center; justify-content: center; gap: .3rem;
@@ -1342,11 +1381,12 @@
   }
   .add-card-button:hover, .empty-lane:hover { background: var(--surface); color: var(--accent); }
   .empty-lane { width: 100%; min-height: 2.65rem; border: 1px dashed var(--border-strong); font-size: .82rem; }
-  .cards { padding: .1rem .55rem .5rem; overflow-y: auto; flex: 1; }
+  .add-card-button { color: var(--lane); }
+  .cards { padding: .12rem .22rem .5rem; overflow-y: auto; flex: 1; }
   .task-card {
     background: var(--surface); border: 1px solid var(--border);
-    border-radius: 10px; box-shadow: var(--shadow-xs);
-    padding: .9rem .9rem .7rem; margin-bottom: .65rem;
+    border-radius: 14px; box-shadow: 0 2px 4px #102e4010, 0 1px 1px #102e4008;
+    padding: .95rem 1rem .85rem; margin-bottom: .7rem;
     cursor: grab; position: relative;
     transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
   }
@@ -1381,7 +1421,7 @@
     outline-offset: 3px;
   }
   .card-title {
-    display: block; font-size: .936rem; font-weight: 610; line-height: 1.4;
+    display: block; font-size: .97rem; font-weight: 620; line-height: 1.38; letter-spacing: -.008em;
     margin-bottom: .55rem; padding-right: 1.4rem; overflow-wrap: anywhere;
   }
   .attributes + .card-open .card-title { padding-right: 0; }
@@ -1392,8 +1432,8 @@
   }
   .project-link, .priority { font-weight: 600; font-size: .73rem; gap: .25rem; }
   .project-link {
-    min-width: 0; background: var(--accent-soft); color: var(--accent);
-    padding: .08rem .35rem; border-radius: .35rem;
+    min-width: 0; background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink);
+    padding: .12rem .45rem; border-radius: .4rem;
   }
   .project-link span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
   .project-link :global(svg) { flex: none; }
@@ -1477,11 +1517,13 @@
   .check-progress progress::-webkit-progress-value { background: var(--success); border-radius: 5px; }
   .card-footer {
     display: flex; align-items: center; flex-wrap: wrap; gap: .35rem;
-    margin-top: .25rem; padding-top: .6rem; border-top: 1px solid var(--border);
+    margin-top: .3rem; padding-top: .25rem;
   }
   .set-date { gap: .32rem; color: var(--text-muted); min-height: 1.42rem; font-weight: 550; }
-  .set-date.due_today, .set-date.due_soon { color: var(--warning); }
-  .set-date.overdue { color: var(--danger); }
+  .set-date.due_today, .set-date.overdue { padding: .16rem .45rem; border-radius: 7px; }
+  .set-date.due_today { color: var(--duesoon-fg); background: var(--duesoon-bg); }
+  .set-date.due_soon { color: var(--warning); }
+  .set-date.overdue { color: var(--overdue-fg); background: var(--overdue-bg); }
   button.assignee { margin-left: auto; }
   .assignee {
     display: inline-flex;
@@ -1501,11 +1543,12 @@
   .avatar {
     display: inline-grid;
     place-items: center;
-    width: 1.4rem;
-    height: 1.4rem;
+    width: 1.65rem;
+    height: 1.65rem;
     border-radius: 999px;
-    background: var(--avatar-bg);
-    color: var(--avatar-fg);
+    --face: var(--ink, var(--accent));
+    background: color-mix(in srgb, var(--face) 20%, light-dark(#fff, #132432));
+    color: color-mix(in srgb, var(--face) 76%, var(--text));
     font-size: .63rem;
     font-weight: 800;
     flex: 0 0 auto;
@@ -1527,11 +1570,18 @@
     margin-bottom: .55rem;
     background: var(--accent-soft);
   }
+  @media (max-width: 1410px) {
+    .board-stats { gap: .05rem; }
+    .board-stats button { padding-inline: .45rem; }
+    .search-field input { width: 10rem; }
+  }
+  @media (max-width: 1330px) {
+    .board-stats button { gap: .28rem; padding-inline: .32rem; }
+    .search-field input { width: 9rem; }
+  }
   @media (max-width: 1200px) {
     .density-toggle span { display: none; }
     .board-page { padding-inline: 1rem; }
-    .board-stats { gap: .05rem; }
-    .board-stats button { padding-inline: .45rem; }
     .filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 940px) {
