@@ -53,6 +53,47 @@ async function boot(initial = snapshot()): Promise<{ app: AppStore; store: InMem
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
+describe("scheduling a board task", () => {
+  it("records a due date without changing the lane, and Undo preserves later edits", async () => {
+    const { app, store } = await boot();
+    await app.rescheduleTask(app.tasks[0]!, TODAY);
+    const undo = app.toasts.at(-1)!.undo!;
+    expect((await store.exportSnapshot()).collections.tasks[0]).toMatchObject({
+      dueDate: TODAY, status: "waiting", boardColumnId: "complete", boardOrder: 10
+    });
+    expect(app.activityEntries.at(-1)?.summary).toContain("Rescheduled");
+    await app.updateTask({ ...app.tasks[0]!, title: "Revised decision brief" });
+    await undo();
+    expect(app.tasks[0]!.dueDate).toBeUndefined();
+    expect(app.tasks[0]!.title).toBe("Revised decision brief");
+    expect(app.activityEntries.at(-1)?.summary).toContain("Removed due date");
+  });
+
+  it("does not overwrite a newer deadline or restore an archived task", async () => {
+    const { app } = await boot();
+    await app.rescheduleTask(app.tasks[0]!, TODAY);
+    const first = app.toasts.at(-1)!.undo!;
+    await app.rescheduleTask(app.tasks[0]!, "2026-08-06");
+    const second = app.toasts.at(-1)!.undo!;
+    await first();
+    expect(app.tasks[0]!.dueDate).toBe("2026-08-06");
+    await app.markTaskDone(app.tasks[0]!);
+    await second();
+    expect(app.tasks[0]).toMatchObject({ isArchived: true, dueDate: "2026-08-06" });
+  });
+
+  it("refuses invalid dates and dates before a task starts without writing activity", async () => {
+    const initial = snapshot();
+    initial.collections.tasks[0]!.startDate = TODAY;
+    const { app } = await boot(initial);
+    await app.rescheduleTask(app.tasks[0]!, "2026-08-04");
+    await app.rescheduleTask(app.tasks[0]!, "2026-08-32");
+    expect(app.tasks[0]!.dueDate).toBeUndefined();
+    expect(app.activityEntries).toHaveLength(0);
+    expect(app.meta.changesSinceBackup).toBe(0);
+  });
+});
+
 describe("task Done workflow", () => {
   it("marks the task complete and archives it without moving its board column", async () => {
     const { app, store } = await boot();

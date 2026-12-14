@@ -62,7 +62,7 @@ import {
   type RichTextMigrationReport
 } from "../data/richTextMigration";
 import { newId } from "../utils/ids";
-import { formatDate, nowTimestamp, todayIso } from "../utils/dates";
+import { formatDate, isValidIsoDate, nowTimestamp, todayIso } from "../utils/dates";
 import { orderForAppend } from "../domain/rules/boardOrder";
 import { planRecurringTasks, recurrenceInstanceKey } from "../domain/rules/recurrence";
 import { withColumnEntry } from "../domain/rules/columnAge";
@@ -1514,9 +1514,19 @@ export class AppStore {
     return updated;
   }
 
-  /** Set or clear a task's due date (calendar drag-to-reschedule and its keyboard alternative). */
-  async rescheduleTask(task: Task, dueDate: string | undefined): Promise<void> {
+  /** Both calendar and planner change only the due date, never the workflow lane. */
+  async rescheduleTask(original: Task, dueDate: string | undefined, offerUndo = true): Promise<void> {
+    const task = this.tasks.find(t => t.id === original.id);
+    if (!task || task.isArchived || task.dueDate !== original.dueDate || task.status === "cancelled") {
+      this.toast("Task changed. Check its current due date before rescheduling.", "info");
+      return;
+    }
     if (task.dueDate === dueDate) return;
+    if (dueDate && (!isValidIsoDate(dueDate) || (task.startDate && dueDate < task.startDate))) {
+      this.toast("Choose a valid due date on or after the task start date.", "error");
+      return;
+    }
+    const previous = task.dueDate;
     const updated: Task = { ...task, dueDate, updatedAt: nowTimestamp() };
     await this.putRecord("tasks", updated, {
       actionType: "updated",
@@ -1524,6 +1534,10 @@ export class AppStore {
         ? `Rescheduled "${task.title}" to ${formatDate(dueDate)}`
         : `Removed due date from "${task.title}"`
     });
+    if (offerUndo) {
+      this.toast(dueDate ? `“${task.title}” due ${formatDate(dueDate)}` : `Cleared due date for “${task.title}”`,
+        "success", () => this.rescheduleTask(updated, previous, false));
+    }
   }
 
   async markTaskDone(task: Task): Promise<Task> {
